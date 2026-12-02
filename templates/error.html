@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card fade-in empty-state">
+  <div class="error-code">{{ code }}</div>
+  <p>{{ message }}</p>
+  <a class="btn" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</div>
+{% endblock %}

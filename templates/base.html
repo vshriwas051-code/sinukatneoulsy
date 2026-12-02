@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · MediTrack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <noscript><style>.bar-fill { width: var(--w); }</style></noscript>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark">+</span>
+      <span class="brand-text">MediTrack<small>Patient Intake</small></span>
+    </a>
+    <nav class="menu">
+      {% for num, label, endpoint in menu %}
+        <a href="{{ url_for(endpoint) }}"
+           class="menu-item{% if request.endpoint == endpoint %} active{% endif %}">
+          <span class="menu-num">{{ num }}</span>{{ label }}
+        </a>
+      {% endfor %}
+    </nav>
+    <form method="post" action="{{ url_for('reset') }}" class="menu-reset"
+          data-confirm="Reset ALL data? Every change will be lost and the demo data reloaded.">
+      <button type="submit" class="menu-item">
+        <span class="menu-num">R</span>Reset demo data
+      </button>
+    </form>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1>{{ title }}</h1>
+      <time id="clock" class="clock">{{ now_str }}</time>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="status">
+              <span>{{ message }}</span>
+              <button type="button" class="flash-close" aria-label="Dismiss">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

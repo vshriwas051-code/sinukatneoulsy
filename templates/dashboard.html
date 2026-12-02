@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="stat-grid">
+  {% for s in stats %}
+    <div class="card stat stat-{{ s.kind }} fade-in" style="--i: {{ loop.index0 }}">
+      <div class="stat-label">{{ s.label }}</div>
+      <div class="stat-value">{{ s.value }}</div>
+      <div class="stat-sub">{{ s.sub }}</div>
+    </div>
+  {% endfor %}
+</section>
+
+<section class="grid-2">
+  <div class="card fade-in" style="--i: 6">
+    <h2 class="card-title">Bed occupancy by ward</h2>
+    {% for w in wards %}
+      <div class="bar-row">
+        <div class="bar-head">
+          <span>{{ w.ward }}</span>
+          <span class="muted">{{ w.occupied }}/{{ w.total_beds }} occupied · {{ w.occupancy_pct }}%</span>
+        </div>
+        <div class="bar">
+          <span class="bar-fill {% if w.occupancy_pct >= 85 %}bar-danger{% elif w.occupancy_pct >= 60 %}bar-warn{% else %}bar-ok{% endif %}"
+                style="--w: {{ w.occupancy_pct }}%"></span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card fade-in" style="--i: 7">
+    <h2 class="card-title">Triage of admitted patients</h2>
+    {% for t in triage %}
+      <div class="bar-row">
+        <div class="bar-head">
+          <span><span class="badge triage-{{ t.level }}">{{ t.level }}</span> {{ t.name }}</span>
+          <span class="muted">{{ t.count }} patient{{ '' if t.count == 1 else 's' }}</span>
+        </div>
+        <div class="bar">
+          <span class="bar-fill fill-triage-{{ t.level }}" style="--w: {{ t.pct }}%"></span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card fade-in" style="--i: 8">
+  <h2 class="card-title">Recent activity</h2>
+  {% if activity %}
+    <ul class="activity">
+      {% for a in activity %}
+        <li class="activity-item">
+          <span class="badge action-{{ a.action|lower }}">{{ a.action }}</span>
+          <span class="activity-text">{{ a.details }}</span>
+          <span class="activity-time" title="{{ a.logged_at }}">{{ a.logged_at|nicetime }} · {{ a.logged_at|ago }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No activity yet.</p>
+  {% endif %}
+</section>
+
+{% endblock %}
