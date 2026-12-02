@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Nurse presenting a chart">
+  <!-- backdrop -->
+  <circle cx="176" cy="126" r="100" fill="#24407f"/>
+  <path d="M276 196h7v-7h6v7h7v6h-7v7h-6v-7h-7z" fill="#7fb0ff"/>
+  <circle cx="44" cy="60" r="10" fill="#38bdf8" opacity=".55"/>
+  <!-- chart board -->
+  <rect x="190" y="96" width="5" height="120" fill="#a9c8ff"/>
+  <rect x="262" y="96" width="5" height="120" fill="#a9c8ff"/>
+  <rect x="168" y="44" width="122" height="112" rx="12" fill="#ffffff"/>
+  <rect x="182" y="58" width="56" height="7" rx="3.5" fill="#14234b"/>
+  <rect x="182" y="70" width="36" height="5" rx="2.5" fill="#a9c8ff"/>
+  <rect x="186" y="118" width="14" height="26" rx="4" fill="#a9c8ff"/>
+  <rect x="208" y="102" width="14" height="42" rx="4" fill="#38bdf8"/>
+  <rect x="230" y="110" width="14" height="34" rx="4" fill="#7fb0ff"/>
+  <rect x="252" y="88" width="14" height="56" rx="4" fill="#4f8cff"/>
+  <polyline points="190,108 214,92 236,100 260,78" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="260" cy="78" r="4" fill="#ef4444"/>
+  <!-- legs -->
+  <rect x="96" y="190" width="16" height="38" rx="7" fill="#f2c4a0"/>
+  <rect x="122" y="190" width="16" height="38" rx="7" fill="#f2c4a0"/>
+  <rect x="90" y="222" width="24" height="9" rx="4.5" fill="#ffffff"/>
+  <rect x="120" y="222" width="24" height="9" rx="4.5" fill="#ffffff"/>
+  <!-- scrubs dress -->
+  <path d="M90 118q27-16 54 0l12 78H78z" fill="#38bdf8"/>
+  <path d="M106 114l11 18 11-18z" fill="#ffffff"/>
+  <rect x="96" y="150" width="16" height="12" rx="3" fill="#ffffff" opacity=".55"/>
+  <!-- neck + head -->
+  <rect x="110" y="94" width="14" height="22" rx="6" fill="#e0a882"/>
+  <circle cx="117" cy="78" r="24" fill="#f2c4a0"/>
+  <path d="M93 80q-2-32 26-30 24 2 22 30-6-14-24-16-16 2-24 16z" fill="#5a2e1c"/>
+  <circle cx="94" cy="70" r="10" fill="#5a2e1c"/>
+  <!-- cap -->
+  <path d="M100 56q17-12 34 0l-3 9h-28z" fill="#ffffff"/>
+  <path d="M115 54h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#ef4444"/>
+  <circle cx="109" cy="81" r="2.5" fill="#14234b"/>
+  <circle cx="125" cy="81" r="2.5" fill="#14234b"/>
+  <path d="M110 90q7 5 14 0" fill="none" stroke="#b5694a" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- arms: one pointing at the chart -->
+  <path d="M92 126q-12 28-2 52" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="91" cy="182" r="7" fill="#f2c4a0"/>
+  <path d="M140 126q20-6 34-30" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="176" cy="92" r="7" fill="#f2c4a0"/>
+</svg>

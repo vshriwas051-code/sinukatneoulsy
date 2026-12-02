@@ -1,17 +1,22 @@
+{% from "_macros.html" import icon, logo %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · MediTrack</title>
+  <!-- Poppins from Google Fonts; falls back to system-ui / Segoe UI when offline -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <noscript><style>.bar-fill { width: var(--w); }</style></noscript>
 </head>
 <body>
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('dashboard') }}">
-      <span class="brand-mark">+</span>
-      <span class="brand-text">MediTrack<small>Patient Intake</small></span>
+      <span class="brand-mark">{{ logo(24) }}</span>
+      <span class="brand-text">MediTrack<small>Patient intake</small></span>
     </a>
     <nav class="menu">
       {% for num, label, endpoint in menu %}
@@ -31,16 +36,17 @@
 
   <div class="main">
     <header class="topbar">
-      <h1>{{ title }}</h1>
+      <div class="crumb">MediTrack&nbsp;/&nbsp;<strong>{{ title }}</strong></div>
       <time id="clock" class="clock">{{ now_str }}</time>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="flashes">
+        <div class="flashes" aria-live="polite">
           {% for category, message in messages %}
             <div class="flash flash-{{ category }}" role="status">
-              <span>{{ message }}</span>
+              <span class="flash-icon">{{ icon('check' if category == 'success' else ('alert' if category == 'error' else 'info')) }}</span>
+              <span class="flash-text">{{ message }}</span>
               <button type="button" class="flash-close" aria-label="Dismiss">&times;</button>
             </div>
           {% endfor %}

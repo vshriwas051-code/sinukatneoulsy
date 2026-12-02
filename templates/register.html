@@ -1,19 +1,24 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field_error %}
+{% from "_macros.html" import hero, field_error, icon %}
 {% block content %}
 
-{% if mode == 'form' %}
-<form method="post" action="{{ url_for('register') }}" class="card fade-in" novalidate>
-  <h2 class="card-title">New patient details</h2>
-  {% if errors.get('_form') %}<div class="alert alert-error">{{ errors['_form'] }}</div>
-  {% elif errors %}<div class="alert alert-error">Please fix the highlighted fields.</div>{% endif %}
+{{ hero("Register a new patient",
+        "Capture the details once — they follow the patient on every visit.",
+        "nurse-chart", "Find an existing patient", url_for('find')) }}
 
-  <div class="form-grid">
-    <div class="field span-2 {{ 'has-error' if errors.full_name }}">
-      <label for="full_name">Full name *</label>
-      <input id="full_name" name="full_name" value="{{ v.full_name }}" autocomplete="off" autofocus>
-      {{ field_error(errors, 'full_name') }}
-    </div>
+{% if mode == 'form' %}
+<form method="post" action="{{ url_for('register') }}" class="card form-card fade-in" style="--i: 1" novalidate>
+  <h2 class="form-title">Registration</h2>
+  <p class="form-intro">Fields marked * are required.</p>
+  {% if errors.get('_form') %}<div class="alert alert-error">{{ icon('alert', 18) }}<span>{{ errors['_form'] }}</span></div>
+  {% elif errors %}<div class="alert alert-error">{{ icon('alert', 18) }}<span>Please fix the highlighted fields.</span></div>{% endif %}
+
+  <div class="field {{ 'has-error' if errors.full_name }}">
+    <label for="full_name">Full name *</label>
+    <input id="full_name" name="full_name" value="{{ v.full_name }}" placeholder="e.g. Aditi Kulkarni" autocomplete="off" autofocus>
+    {{ field_error(errors, 'full_name') }}
+  </div>
+  <div class="row-2">
     <div class="field {{ 'has-error' if errors.dob }}">
       <label for="dob">Date of birth *</label>
       <input id="dob" type="date" name="dob" value="{{ v.dob }}" min="1900-01-01" max="{{ today }}">
@@ -27,6 +32,8 @@
       </select>
       {{ field_error(errors, 'gender') }}
     </div>
+  </div>
+  <div class="row-2">
     <div class="field {{ 'has-error' if errors.blood_group }}">
       <label for="blood_group">Blood group *</label>
       <select id="blood_group" name="blood_group">
@@ -37,37 +44,38 @@
     </div>
     <div class="field {{ 'has-error' if errors.phone }}">
       <label for="phone">Phone (10 digits) *</label>
-      <input id="phone" name="phone" value="{{ v.phone }}" inputmode="numeric" maxlength="12" autocomplete="off">
+      <input id="phone" name="phone" value="{{ v.phone }}" inputmode="numeric" maxlength="12" placeholder="98450 12345" autocomplete="off">
       {{ field_error(errors, 'phone') }}
     </div>
-    <div class="field span-2">
-      <label for="address">Address</label>
-      <input id="address" name="address" value="{{ v.address }}">
-    </div>
+  </div>
+  <div class="field">
+    <label for="address">Address</label>
+    <input id="address" name="address" value="{{ v.address }}" placeholder="House, street, area, city">
+  </div>
+  <div class="row-2">
     <div class="field">
-      <label for="emergency_name">Emergency contact name</label>
-      <input id="emergency_name" name="emergency_name" value="{{ v.emergency_name }}">
+      <label for="emergency_name">Emergency contact</label>
+      <input id="emergency_name" name="emergency_name" value="{{ v.emergency_name }}" placeholder="Name">
     </div>
     <div class="field {{ 'has-error' if errors.emergency_phone }}">
-      <label for="emergency_phone">Emergency contact phone</label>
-      <input id="emergency_phone" name="emergency_phone" value="{{ v.emergency_phone }}" inputmode="numeric" maxlength="12">
+      <label for="emergency_phone">Emergency phone</label>
+      <input id="emergency_phone" name="emergency_phone" value="{{ v.emergency_phone }}" inputmode="numeric" maxlength="12" placeholder="10 digits">
       {{ field_error(errors, 'emergency_phone') }}
     </div>
-    <div class="field span-2">
-      <label for="allergies">Allergies <span class="muted">(leave blank if none)</span></label>
-      <input id="allergies" name="allergies" value="{{ v.allergies if v.allergies != 'None' }}" placeholder="e.g. Penicillin, Latex">
-    </div>
+  </div>
+  <div class="field">
+    <label for="allergies">Allergies <span class="muted">(leave blank if none)</span></label>
+    <input id="allergies" name="allergies" value="{{ v.allergies if v.allergies != 'None' }}" placeholder="e.g. Penicillin, Latex">
   </div>
 
-  <div class="form-actions">
-    <button class="btn" name="action" value="review">Review details →</button>
-  </div>
+  <button class="btn btn-block" name="action" value="review">Review details {{ icon('arrow', 18) }}</button>
+  <p class="form-link">Already registered? <a href="{{ url_for('find') }}">Find patient</a></p>
 </form>
 
 {% else %}
-<form method="post" action="{{ url_for('register') }}" class="card fade-in">
-  <h2 class="card-title">Review before saving</h2>
-  <p class="muted">Check the details with the patient. Nothing is saved until you confirm.</p>
+<form method="post" action="{{ url_for('register') }}" class="card form-card fade-in" style="--i: 1">
+  <h2 class="form-title">Check the details</h2>
+  <p class="form-intro">Confirm with the patient — nothing is saved until you press Confirm.</p>
   {% for f in fields %}<input type="hidden" name="{{ f }}" value="{{ v[f] }}">{% endfor %}
   <dl class="review-list">
     <div><dt>Full name</dt><dd>{{ v.full_name }}</dd></div>
@@ -78,12 +86,12 @@
     <div><dt>Address</dt><dd>{{ v.address or '—' }}</dd></div>
     <div><dt>Emergency contact</dt><dd>{{ v.emergency_name or '—' }}{% if v.emergency_phone %} · {{ v.emergency_phone }}{% endif %}</dd></div>
     <div><dt>Allergies</dt><dd>
-      {% if v.allergies and v.allergies != 'None' %}<span class="allergy-box inline">{{ v.allergies }}</span>{% else %}None{% endif %}
+      {% if v.allergies and v.allergies != 'None' %}<span class="allergy-box inline">{{ icon('alert', 16) }} {{ v.allergies }}</span>{% else %}None{% endif %}
     </dd></div>
   </dl>
-  <div class="form-actions">
-    <button class="btn btn-secondary" name="action" value="edit">← Edit</button>
-    <button class="btn" name="action" value="save">Confirm &amp; save</button>
+  <div class="form-actions stacked">
+    <button class="btn btn-block" name="action" value="save">{{ icon('check', 18) }} Confirm &amp; save</button>
+    <button class="btn btn-secondary btn-block" name="action" value="edit">Edit details</button>
   </div>
 </form>
 {% endif %}

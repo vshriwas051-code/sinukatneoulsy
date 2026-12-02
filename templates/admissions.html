@@ -1,10 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import triage_badge %}
+{% from "_macros.html" import hero, triage_badge, initials, icon %}
 {% block content %}
-<div class="card fade-in">
+
+{{ hero("Patients in our care",
+        rows|length ~ " patient" ~ ('' if rows|length == 1 else 's') ~ " admitted right now — most urgent first.",
+        "patient-bed", "Discharge a patient", url_for('discharge')) }}
+
+<div class="card fade-in" style="--i: 1">
   <div class="card-head">
-    <h2 class="card-title">{{ rows|length }} patient{{ '' if rows|length == 1 else 's' }} in hospital</h2>
-    <span class="muted small">Sorted by triage (most urgent first), then longest waiting · from view <code>v_current_admissions</code></span>
+    <h2 class="card-title">Current admissions</h2>
+    <span class="muted small">Sorted by triage, then longest waiting · view <code>v_current_admissions</code></span>
   </div>
   {% if rows %}
   <div class="table-wrap">
@@ -15,19 +20,22 @@
       </thead>
       <tbody>
         {% for r in rows %}
-        <tr class="fade-in" style="--i: {{ loop.index0 }}">
+        <tr>
           <td>{{ triage_badge(r.triage_level, triage_names) }}</td>
           <td>
-            <a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a>
-            {% if r.allergies != 'None' %}<span class="pill pill-danger" title="Allergies: {{ r.allergies }}">Allergy</span>{% endif %}
+            <div class="name-cell">
+              <span class="mini-avatar">{{ initials(r.patient_name) }}</span>
+              <a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a>
+              {% if r.allergies != 'None' %}<span class="pill pill-danger" title="Allergies: {{ r.allergies }}">{{ icon('alert', 12) }} Allergy</span>{% endif %}
+            </div>
           </td>
           <td>{{ r.age }}</td>
           <td class="clip" title="{{ r.complaint }}">{{ r.complaint }}</td>
           <td>{{ r.doctor_name or '—' }}</td>
           <td>{{ r.department or '—' }}</td>
-          <td>{% if r.bed_code %}<span class="bed-chip">{{ r.bed_code }}</span>{% else %}—{% endif %}</td>
-          <td title="Since {{ r.admitted_at }}">{{ r.hours_in_hospital|duration }}</td>
-          <td><a class="btn btn-sm btn-secondary" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge</a></td>
+          <td>{% if r.bed_code %}<span class="bed-chip">{{ icon('bed', 14) }} {{ r.bed_code }}</span>{% else %}—{% endif %}</td>
+          <td title="Since {{ r.admitted_at }}"><strong>{{ r.hours_in_hospital|duration }}</strong></td>
+          <td><a class="btn btn-sm btn-danger" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge</a></td>
         </tr>
         {% endfor %}
       </tbody>

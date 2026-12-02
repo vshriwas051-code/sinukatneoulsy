@@ -1,8 +1,6 @@
 {% extends "base.html" %}
+{% from "_macros.html" import hero %}
 {% block content %}
-<div class="card fade-in empty-state">
-  <div class="error-code">{{ code }}</div>
-  <p>{{ message }}</p>
-  <a class="btn" href="{{ url_for('dashboard') }}">Back to dashboard</a>
-</div>
+{{ hero(("Page not found" if code == 404 else "Something went wrong") ~ " · " ~ code,
+        message, "hospital", "Back to dashboard", url_for('dashboard')) }}
 {% endblock %}

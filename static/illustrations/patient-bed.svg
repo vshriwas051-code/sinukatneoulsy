@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Patient resting in a hospital bed">
+  <!-- backdrop -->
+  <ellipse cx="172" cy="132" rx="140" ry="96" fill="#24407f"/>
+  <path d="M30 40h8v-8h6v8h8v6h-8v8h-6v-8h-8z" fill="#7fb0ff"/>
+  <circle cx="300" cy="190" r="8" fill="#38bdf8" opacity=".6"/>
+  <!-- heart monitor -->
+  <rect x="226" y="38" width="70" height="50" rx="9" fill="#14234b" stroke="#38bdf8" stroke-width="3"/>
+  <polyline points="234,66 248,66 254,52 262,80 270,60 276,66 288,66" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="257" y="88" width="8" height="20" fill="#a9c8ff"/>
+  <!-- IV stand -->
+  <rect x="58" y="36" width="5" height="176" rx="2.5" fill="#a9c8ff"/>
+  <rect x="42" y="208" width="37" height="6" rx="3" fill="#a9c8ff"/>
+  <rect x="46" y="34" width="29" height="5" rx="2.5" fill="#a9c8ff"/>
+  <rect x="64" y="40" width="20" height="34" rx="7" fill="#38bdf8" opacity=".85"/>
+  <rect x="68" y="56" width="12" height="14" rx="4" fill="#ffffff" opacity=".6"/>
+  <path d="M74 74q0 50 50 62" fill="none" stroke="#dce8ff" stroke-width="2.5"/>
+  <!-- bed -->
+  <rect x="88" y="104" width="16" height="104" rx="7" fill="#4f8cff"/>
+  <rect x="270" y="138" width="14" height="70" rx="7" fill="#4f8cff"/>
+  <rect x="96" y="168" width="184" height="16" rx="7" fill="#4f8cff"/>
+  <rect x="104" y="150" width="170" height="22" rx="9" fill="#ffffff"/>
+  <!-- pillow + patient -->
+  <ellipse cx="132" cy="146" rx="26" ry="12" fill="#dce8ff"/>
+  <circle cx="134" cy="132" r="17" fill="#f2c4a0"/>
+  <path d="M117 130q2-21 20-19 15 2 14 17-8-9-17-9-10 1-17 11z" fill="#14234b"/>
+  <path d="M128 136q4 3 8 0" fill="none" stroke="#b5694a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M126 129h5M138 129h5" stroke="#14234b" stroke-width="2" stroke-linecap="round"/>
+  <!-- blanket -->
+  <path d="M146 140q60-14 126 4v22H146z" fill="#a9c8ff"/>
+  <path d="M146 140q60-14 126 4" fill="none" stroke="#7fb0ff" stroke-width="3"/>
+  <path d="M190 146v20M232 146v20" stroke="#7fb0ff" stroke-width="2" opacity=".7"/>
+  <!-- wheels -->
+  <circle cx="110" cy="214" r="7" fill="#14234b" stroke="#a9c8ff" stroke-width="3"/>
+  <circle cx="268" cy="214" r="7" fill="#14234b" stroke="#a9c8ff" stroke-width="3"/>
+</svg>

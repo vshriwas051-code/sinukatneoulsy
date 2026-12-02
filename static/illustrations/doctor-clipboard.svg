@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Doctor holding a clipboard">
+  <!-- backdrop -->
+  <circle cx="170" cy="128" r="102" fill="#24407f"/>
+  <circle cx="276" cy="52" r="14" fill="#38bdf8" opacity=".55"/>
+  <circle cx="58" cy="182" r="9" fill="#7fb0ff" opacity=".6"/>
+  <path d="M54 52h9v-9h7v9h9v7h-9v9h-7v-9h-9z" fill="#7fb0ff"/>
+  <path d="M262 176h6v-6h5v6h6v5h-6v6h-5v-6h-6z" fill="#38bdf8" opacity=".8"/>
+  <!-- legs and shoes -->
+  <rect x="146" y="192" width="18" height="38" rx="7" fill="#3a5bb0"/>
+  <rect x="176" y="192" width="18" height="38" rx="7" fill="#3a5bb0"/>
+  <rect x="140" y="224" width="26" height="9" rx="4.5" fill="#0d1838"/>
+  <rect x="174" y="224" width="26" height="9" rx="4.5" fill="#0d1838"/>
+  <!-- coat -->
+  <path d="M126 122q44-20 88 0l10 80H116z" fill="#ffffff"/>
+  <path d="M170 116v86" stroke="#dce8ff" stroke-width="3"/>
+  <!-- shirt and tie -->
+  <path d="M156 113l14 30 14-30z" fill="#4f8cff"/>
+  <path d="M167 118h6l3 24-6 8-6-8z" fill="#14234b"/>
+  <!-- neck + head -->
+  <rect x="162" y="96" width="16" height="22" rx="7" fill="#e0a882"/>
+  <circle cx="170" cy="80" r="26" fill="#f2c4a0"/>
+  <path d="M144 80q0-34 28-32 26 2 24 32-7-15-26-17-17 2-26 17z" fill="#14234b"/>
+  <circle cx="161" cy="83" r="2.6" fill="#14234b"/>
+  <circle cx="179" cy="83" r="2.6" fill="#14234b"/>
+  <path d="M162 93q8 6 16 0" fill="none" stroke="#b5694a" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- stethoscope -->
+  <path d="M154 120q-5 36 14 42 18-6 14-42" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="168" cy="163" r="6.5" fill="#38bdf8"/>
+  <circle cx="168" cy="163" r="2.5" fill="#ffffff"/>
+  <!-- left arm -->
+  <path d="M128 128q-17 30-3 56" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="126" cy="188" r="8" fill="#f2c4a0"/>
+  <!-- clipboard -->
+  <rect x="198" y="138" width="54" height="68" rx="7" fill="#dce8ff"/>
+  <rect x="212" y="132" width="26" height="11" rx="4" fill="#4f8cff"/>
+  <rect x="208" y="156" width="34" height="5" rx="2.5" fill="#a9c8ff"/>
+  <rect x="208" y="167" width="26" height="5" rx="2.5" fill="#a9c8ff"/>
+  <rect x="208" y="178" width="30" height="5" rx="2.5" fill="#a9c8ff"/>
+  <path d="M226 192l5 5 10-11" fill="none" stroke="#16a34a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- right arm holding clipboard -->
+  <path d="M212 128q16 22 0 46" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="206" cy="176" r="8" fill="#f2c4a0"/>
+</svg>

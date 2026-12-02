@@ -18,7 +18,7 @@
         weekday: "short", day: "2-digit", month: "short", year: "numeric"
       });
       var time = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      clock.textContent = date + "  " + time;
+      clock.textContent = date + "  ·  " + time;
     };
     tick();
     setInterval(tick, 1000);
@@ -33,63 +33,60 @@
     });
   });
 
-  // Flash messages: close button, and success messages fade out after a while.
-  document.querySelectorAll(".flash").forEach(function (flash) {
+  // Toast flash messages: close button + auto-hide after 4 seconds.
+  document.querySelectorAll(".flash").forEach(function (flash, i) {
     var dismiss = function () {
+      if (flash.classList.contains("hide")) return;
       flash.classList.add("hide");
-      setTimeout(function () { flash.remove(); }, 300);
+      setTimeout(function () { flash.remove(); }, 320);
     };
     var btn = flash.querySelector(".flash-close");
     if (btn) btn.addEventListener("click", dismiss);
-    if (flash.classList.contains("flash-success")) setTimeout(dismiss, 6000);
+    setTimeout(dismiss, 4000 + i * 300);
   });
-})();
 
-// Intake review: when staff change the department, pre-select the least busy
-// doctor of that department (lowest load, then lowest id - same rule as logic.py).
-(function () {
-  "use strict";
+  // Clickable table rows: <tr class="row-link" data-href="...">
+  document.querySelectorAll("tr.row-link[data-href]").forEach(function (row) {
+    row.addEventListener("click", function (e) {
+      if (e.target.closest("a, button")) return;
+      window.location.href = row.getAttribute("data-href");
+    });
+  });
+
+  // Intake review: when staff change the department, pre-select the least busy
+  // doctor of that department (lowest load, then lowest id - same rule as logic.py).
   var dept = document.getElementById("dept_id");
   var doctor = document.getElementById("doctor_id");
-  if (!dept || !doctor) return;
-  dept.addEventListener("change", function () {
-    var best = null;
-    doctor.querySelectorAll("option[data-dept]").forEach(function (opt) {
-      if (opt.getAttribute("data-dept") !== dept.value) return;
-      var load = parseInt(opt.getAttribute("data-load"), 10);
-      var id = parseInt(opt.value, 10);
-      if (!best || load < best.load || (load === best.load && id < best.id)) {
-        best = { opt: opt, load: load, id: id };
-      }
+  if (dept && doctor) {
+    dept.addEventListener("change", function () {
+      var best = null;
+      doctor.querySelectorAll("option[data-dept]").forEach(function (opt) {
+        if (opt.getAttribute("data-dept") !== dept.value) return;
+        var load = parseInt(opt.getAttribute("data-load"), 10);
+        var id = parseInt(opt.value, 10);
+        if (!best || load < best.load || (load === best.load && id < best.id)) {
+          best = { opt: opt, load: load, id: id };
+        }
+      });
+      if (best) best.opt.selected = true;
     });
-    if (best) best.opt.selected = true;
-  });
-})();
+  }
 
-// Clickable table rows: <tr class="row-link" data-href="...">
-document.querySelectorAll("tr.row-link[data-href]").forEach(function (row) {
-  row.addEventListener("click", function (e) {
-    if (e.target.closest("a, button")) return;
-    window.location.href = row.getAttribute("data-href");
-  });
-});
-
-// SQL console: clickable examples fill the box and run; Ctrl/Cmd+Enter runs.
-(function () {
-  "use strict";
+  // SQL console: clickable examples fill the box and run; Ctrl/Cmd+Enter runs.
   var form = document.getElementById("console-form");
   var box = document.getElementById("sql");
-  if (!form || !box) return;
-  document.querySelectorAll(".example[data-sql]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      box.value = btn.getAttribute("data-sql");
-      form.submit();
+  if (form && box) {
+    document.querySelectorAll(".example[data-sql]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        box.value = btn.getAttribute("data-sql");
+        form.submit();
+      });
     });
-  });
-  box.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      form.submit();
-    }
-  });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        form.submit();
+      }
+    });
+  }
 })();

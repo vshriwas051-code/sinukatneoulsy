@@ -1,101 +1,92 @@
 {% extends "base.html" %}
-{% from "_macros.html" import patient_card, steps, triage_badge %}
+{% from "_macros.html" import hero, patient_card, steps, triage_badge, icon %}
 {% block content %}
+
+{{ hero("Here is the suggested plan",
+        "Based on the vitals and complaint. Staff can override every choice before admitting.",
+        "doctor-clipboard") }}
 
 {{ steps(3) }}
 
-{% if error %}<div class="alert alert-error fade-in">{{ error }}</div>{% endif %}
-
-<form method="post" action="{{ url_for('intake_confirm') }}">
+<form method="post" action="{{ url_for('intake_confirm') }}" class="card form-card wide fade-in" style="--i: 1">
   <input type="hidden" name="patient_id" value="{{ patient.patient_id }}">
   {% for k, val in raw.items() %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
 
-  <section class="grid-intake">
-    <div class="card fade-in" style="--i: 1">
-      <h2 class="card-title">Patient</h2>
-      {{ patient_card(patient) }}
-      <h3 class="sub-title">Complaint</h3>
-      <p>{{ raw.complaint }}</p>
-      <dl class="facts vitals-facts">
-        <div><dt>BP</dt><dd>{{ raw.bp_systolic }}/{{ raw.bp_diastolic }}</dd></div>
-        <div><dt>Pulse</dt><dd>{{ raw.pulse }}</dd></div>
-        <div><dt>Temp</dt><dd>{{ raw.temperature }} °C</dd></div>
-        <div><dt>SpO2</dt><dd>{{ raw.spo2 }}%</dd></div>
-        <div><dt>Weight</dt><dd>{{ raw.weight ~ ' kg' if raw.weight else '—' }}</dd></div>
-      </dl>
+  {% if error %}<div class="alert alert-error">{{ icon('alert', 18) }}<span>{{ error }}</span></div>{% endif %}
+
+  {{ patient_card(patient) }}
+
+  <h3 class="sub-title">Complaint</h3>
+  <p style="margin: 0">{{ raw.complaint }}</p>
+  <dl class="facts vitals-facts">
+    <div><dt>BP</dt><dd>{{ raw.bp_systolic }}/{{ raw.bp_diastolic }}</dd></div>
+    <div><dt>Pulse</dt><dd>{{ raw.pulse }}</dd></div>
+    <div><dt>Temp</dt><dd>{{ raw.temperature }} °C</dd></div>
+    <div><dt>SpO2</dt><dd>{{ raw.spo2 }}%</dd></div>
+    <div><dt>Weight</dt><dd>{{ raw.weight ~ ' kg' if raw.weight else '—' }}</dd></div>
+  </dl>
+
+  <div class="suggest-grid">
+    <div class="suggest">
+      <span class="suggest-label">Triage</span>
+      <div>{{ triage_badge(s.triage, triage_names) }}</div>
+      <ul class="reasons">{% for r in s.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+      <select name="triage_level" aria-label="Triage level">
+        {% for lvl, name in triage_names.items() %}
+          <option value="{{ lvl }}" {{ 'selected' if sel.triage == lvl }}>{{ lvl }} · {{ name }}{{ ' (suggested)' if lvl == s.triage }}</option>
+        {% endfor %}
+      </select>
     </div>
 
-    <div class="card fade-in" style="--i: 2">
-      <h2 class="card-title">Suggested plan <span class="muted small">(staff can override any choice)</span></h2>
-
-      <div class="suggest">
-        <div class="suggest-head">
-          <span class="suggest-label">Triage</span>
-          {{ triage_badge(s.triage, triage_names) }}
-        </div>
-        <ul class="reasons">{% for r in s.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
-        <select name="triage_level" aria-label="Triage level">
-          {% for lvl, name in triage_names.items() %}
-            <option value="{{ lvl }}" {{ 'selected' if sel.triage == lvl }}>{{ lvl }} · {{ name }}{{ ' (suggested)' if lvl == s.triage }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div class="suggest">
-        <div class="suggest-head">
-          <span class="suggest-label">Department</span><strong>{{ s.dept_name }}</strong>
-        </div>
-        <p class="muted small">{{ s.dept_reason }}</p>
-        <select name="dept_id" id="dept_id" aria-label="Department">
-          {% for d in departments %}
-            <option value="{{ d.dept_id }}" {{ 'selected' if sel.dept_id == d.dept_id }}>{{ d.name }}{{ ' (suggested)' if d.dept_id == s.dept_id }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div class="suggest">
-        <div class="suggest-head">
-          <span class="suggest-label">Doctor</span>
-          <strong>{{ s.doctor_name or 'No active doctor' }}</strong>
-        </div>
-        {% if s.doctor_name %}<p class="muted small">Least busy in {{ s.dept_name }}: {{ s.doctor_load }}/{{ s.doctor_max }} patients now</p>{% endif %}
-        <select name="doctor_id" id="doctor_id" aria-label="Doctor">
-          <option value="">— No doctor yet —</option>
-          {% for dept_name, group in doctors|groupby('dept_name') %}
-            <optgroup label="{{ dept_name }}">
-              {% for d in group %}
-                <option value="{{ d.doctor_id }}" data-dept="{{ d.dept_id }}" data-load="{{ d.load }}"
-                        {{ 'selected' if sel.doctor_id == d.doctor_id }}>{{ d.full_name }} ({{ d.load }}/{{ d.max_patients }}){{ ' (suggested)' if d.doctor_id == s.doctor_id }}</option>
-              {% endfor %}
-            </optgroup>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div class="suggest">
-        <div class="suggest-head">
-          <span class="suggest-label">Ward &amp; bed</span>
-          <strong>{{ s.ward ~ ' · ' ~ s.bed_code if s.bed_code else 'No free bed' }}</strong>
-        </div>
-        <p class="muted small">{{ s.bed_note }}</p>
-        <select name="bed_id" aria-label="Bed">
-          <option value="">— No bed (waiting list) —</option>
-          {% for ward, group in beds|groupby('ward') %}
-            <optgroup label="{{ ward }} ({{ group|length }} free)">
-              {% for b in group %}
-                <option value="{{ b.bed_id }}" {{ 'selected' if sel.bed_id == b.bed_id }}>{{ b.bed_code }}{{ ' (suggested)' if b.bed_id == s.bed_id }}</option>
-              {% endfor %}
-            </optgroup>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div class="form-actions">
-        <a class="btn btn-secondary" href="{{ url_for('intake', patient_id=patient.patient_id) }}">← Back</a>
-        <button class="btn">Confirm admission</button>
-      </div>
+    <div class="suggest">
+      <span class="suggest-label">Department</span>
+      <span class="suggest-value">{{ s.dept_name }}</span>
+      <p class="muted small">{{ s.dept_reason }}</p>
+      <select name="dept_id" id="dept_id" aria-label="Department">
+        {% for d in departments %}
+          <option value="{{ d.dept_id }}" {{ 'selected' if sel.dept_id == d.dept_id }}>{{ d.name }}{{ ' (suggested)' if d.dept_id == s.dept_id }}</option>
+        {% endfor %}
+      </select>
     </div>
-  </section>
+
+    <div class="suggest">
+      <span class="suggest-label">Doctor</span>
+      <span class="suggest-value">{{ s.doctor_name or 'No active doctor' }}</span>
+      {% if s.doctor_name %}<p class="muted small">Least busy in {{ s.dept_name }}: {{ s.doctor_load }}/{{ s.doctor_max }} patients now</p>{% endif %}
+      <select name="doctor_id" id="doctor_id" aria-label="Doctor">
+        <option value="">— No doctor yet —</option>
+        {% for dept_name, group in doctors|groupby('dept_name') %}
+          <optgroup label="{{ dept_name }}">
+            {% for d in group %}
+              <option value="{{ d.doctor_id }}" data-dept="{{ d.dept_id }}" data-load="{{ d.load }}"
+                      {{ 'selected' if sel.doctor_id == d.doctor_id }}>{{ d.full_name }} ({{ d.load }}/{{ d.max_patients }}){{ ' (suggested)' if d.doctor_id == s.doctor_id }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="suggest">
+      <span class="suggest-label">Ward &amp; bed</span>
+      <span class="suggest-value">{{ s.ward ~ ' · ' ~ s.bed_code if s.bed_code else 'No free bed' }}</span>
+      <p class="muted small">{{ s.bed_note }}</p>
+      <select name="bed_id" aria-label="Bed">
+        <option value="">— No bed (waiting list) —</option>
+        {% for ward, group in beds|groupby('ward') %}
+          <optgroup label="{{ ward }} ({{ group|length }} free)">
+            {% for b in group %}
+              <option value="{{ b.bed_id }}" {{ 'selected' if sel.bed_id == b.bed_id }}>{{ b.bed_code }}{{ ' (suggested)' if b.bed_id == s.bed_id }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-actions stacked">
+    <button class="btn btn-block btn-lg">{{ icon('check', 20) }} Confirm admission</button>
+  </div>
+  <p class="form-link">Need to change the vitals? <a href="{{ url_for('intake', patient_id=patient.patient_id) }}">Go back</a></p>
 </form>
 
 {% endblock %}

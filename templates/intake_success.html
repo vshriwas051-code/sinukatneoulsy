@@ -1,8 +1,13 @@
 {% extends "base.html" %}
-{% from "_macros.html" import triage_badge %}
+{% from "_macros.html" import hero, triage_badge, icon %}
 {% block content %}
-<div class="card fade-in success-card">
-  <div class="success-icon">✓</div>
+
+{{ hero("Admission confirmed",
+        "The bed is reserved and the care team can see the patient on the admissions board.",
+        "patient-bed", "Current admissions", url_for('admissions')) }}
+
+<div class="card form-card success-card fade-in" style="--i: 1">
+  <div class="success-icon">{{ icon('check', 34) }}</div>
   <h2>{{ i.patient_name }} admitted</h2>
   <p class="muted">Intake #{{ i.intake_id }} · {{ i.admitted_at|nicetime }}</p>
   <dl class="review-list narrow">
@@ -12,11 +17,11 @@
     <div><dt>Bed</dt><dd>{{ i.bed_code ~ ' (' ~ i.ward ~ ')' if i.bed_code else 'Waiting for bed' }}</dd></div>
   </dl>
   {% if i.bed_code %}
-    <p class="muted small">Bed {{ i.bed_code }} marked occupied automatically by trigger <code>trg_occupy_bed_on_admit</code>.</p>
+    <div class="trigger-note">{{ icon('bed', 18) }} Bed <strong>{{ i.bed_code }}</strong> marked occupied automatically by trigger <code>trg_occupy_bed_on_admit</code>.</div>
   {% endif %}
-  <div class="form-actions center">
-    <a class="btn" href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">Open patient profile →</a>
-    <a class="btn btn-secondary" href="{{ url_for('admissions') }}">Current admissions</a>
+  <div class="form-actions stacked">
+    <a class="btn btn-block" href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">Open patient profile {{ icon('arrow', 18) }}</a>
   </div>
+  <p class="form-link"><a href="{{ url_for('intake') }}">Start another intake</a></p>
 </div>
 {% endblock %}

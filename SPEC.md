@@ -99,12 +99,43 @@ R Reset demo data (/reset, POST only, JS confirm dialog) — calls reset_db(), f
 2. `python db_shell.py` — terminal shell on a read-only connection, same shortcuts as the console plus `.quit`; prints results as aligned tables.
 3. Open meditrack.db in "DB Browser for SQLite" (free, sqlitebrowser.org) to show tables, triggers, views visually.
 
-## Design
-- Navy-blue theme: sidebar #0b1736, page background #0f1f45 → #13285a subtle gradient, cards #162d63 with 1px #24407f border and 14px radius, text #e8eeff, muted #9fb0d9, accent #4f8cff. Font: system-ui / "Segoe UI" / Inter.
-- Triage badges: 1 #ef4444, 2 #f97316, 3 #eab308, 4 #22c55e, 5 #3b82f6. Bed tiles: free #16a34a, occupied #dc2626.
-- Smooth animations: cards fade-in-up with staggered delay, bars animate from 0 to their width on load, buttons and rows have 150–200 ms hover transitions, flash messages slide in. Respect prefers-reduced-motion.
-- Sidebar shows the numbered menu (1–9, R) with the active page highlighted. Header shows the page title and current date/time.
-- Responsive enough to look fine at 1366×768 (projector) and on a laptop.
+## Design (NEW — medical app style, inspired by a modern healthcare mobile UI)
+Overall feel: clean, friendly, modern healthcare app. Soft blue gradient page, deep navy panels, white rounded cards, big bold navy headings, pill-shaped buttons, flat illustrations.
+
+Colours (CSS variables in :root):
+--bg-grad: linear-gradient(135deg, #4facfe 0%, #5b8def 45%, #6a7fe8 100%)   (page background)
+--navy: #14234b        (sidebar, top hero panels, headings)
+--navy-2: #1d3166      (hover / secondary navy)
+--card: #ffffff        (main cards)
+--card-soft: #eef4ff   (inner panels, table header, input background)
+--text: #14234b  --muted: #6b7a99  --border: #dbe5f7
+--accent: #4f8cff  --accent-2: #38bdf8 (gradient buttons: linear-gradient(90deg, var(--accent), var(--accent-2)))
+--danger: #ef4444  --success: #16a34a
+Triage badges keep: 1 #ef4444, 2 #f97316, 3 #eab308, 4 #22c55e, 5 #3b82f6 (white text, pill shape).
+Bed tiles: free #16a34a, occupied #dc2626 (rounded 10px, white bed icon + code).
+
+Layout:
+- Page background = --bg-grad, fixed, full height.
+- Left sidebar: navy (--navy), rounded 24px on the right side, logo "MediTrack" with a small white cross/heart SVG icon at the top, numbered menu (1–9, R) as rounded pill items; active item = white pill with navy text; hover = --navy-2. R (Reset) at the bottom in a muted red outline pill.
+- Main area: content sits on white cards (radius 24px, shadow 0 10px 30px rgba(20,35,75,0.15)), 24px padding, 20px gap.
+- Each page starts with a HERO card: navy background, white bold heading (e.g. "Find your patient", "Register a new patient", "Doctors ready to help"), one-line muted-white subtitle, a pill CTA button, and an original flat SVG illustration on the right (draw simple ones yourself in static/illustrations/: doctor with clipboard, patient on bed, nurse with chart, hospital building — flat shapes in navy/blue/light-blue/skin tones, no copied artwork, no external images).
+- Headings: font-weight 800, navy, tight letter-spacing. Font: "Poppins" from Google Fonts with fallback system-ui, "Segoe UI", sans-serif (app must still work offline using the fallback).
+- Buttons: pill (border-radius 999px), gradient accent primary, white with navy outline secondary, danger red for discharge.
+- Forms (Register, Intake, Discharge): look like the "Registration" mobile screen — centred white card, max-width 560px for the form, rounded inputs (radius 12px) on --card-soft with no hard borders, focus ring in --accent, labels small muted; full-width gradient pill submit button; small muted link under it (e.g. "Already registered? Find patient").
+- Stat cards on the Dashboard: white, rounded 20px, round light-blue icon circle on the left, big navy number, small muted label; critical-cases card uses a red icon circle.
+- Tables: white card, header row on --card-soft, rows 52px tall, zebra-free, hover row --card-soft, rounded corners.
+- Patient card (Intake/Profile): avatar circle with initials, name bold navy, chips for age/gender/blood group; allergies in a red rounded box with a warning icon.
+- Bars (occupancy/triage/workload): 10px tall, rounded, light track #e3ebfb, gradient fill.
+- SQL console: keep a dark navy code box (monospace) inside a white card so it reads like a terminal.
+
+Animations (smooth, subtle):
+- Cards fade-in-up with 60ms staggered delay; hero illustration floats gently (translateY 6px, 4s ease-in-out infinite).
+- Bars animate width from 0 on load (600ms ease-out).
+- Buttons lift on hover (translateY -2px, stronger shadow, 180ms).
+- Flash messages slide in from the top-right as white rounded toasts with a coloured left stripe, auto-hide after 4s.
+- Page content fades in on load. Respect prefers-reduced-motion (disable all of the above).
+
+Responsive: looks good at 1366×768 (projector) and 1920×1080; below 900px the sidebar collapses to a top bar.
 
 ## Definition of done
 - `python seed.py` then `python app.py` works on a fresh clone with only `pip install -r requirements.txt`.

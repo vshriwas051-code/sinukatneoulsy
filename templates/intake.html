@@ -1,50 +1,53 @@
 {% extends "base.html" %}
-{% from "_macros.html" import patient_card, field_error, steps, triage_badge %}
+{% from "_macros.html" import hero, patient_card, field_error, steps, triage_badge, icon %}
 {% block content %}
+
+{{ hero("Triage in seconds",
+        "Record the vitals — MediTrack suggests triage level, department, doctor and bed.",
+        "doctor-clipboard", "Register a new patient", url_for('register')) }}
 
 {{ steps(2 if patient else 1) }}
 
-<form method="get" action="{{ url_for('intake') }}" class="card fade-in search-bar">
-  <label for="q">Find patient by ID or 10-digit phone</label>
+<form method="get" action="{{ url_for('intake') }}" class="card form-card fade-in" style="--i: 1">
+  <h2 class="form-title">Find the patient</h2>
+  <p class="form-intro">Search by patient ID or 10-digit phone number.</p>
   <div class="search-row">
-    <input id="q" name="q" value="{{ q or (patient.patient_id if patient else '') }}"
+    <input id="q" name="q" value="{{ q or (patient.patient_id if patient else '') }}" aria-label="Patient ID or phone"
            placeholder="e.g. 12 or 9845012345" inputmode="numeric" {{ 'autofocus' if not patient }}>
-    <button class="btn">Search</button>
+    <button class="btn">{{ icon('search', 18) }} Search</button>
   </div>
   {% if search_error %}<div class="field-error">{{ search_error }}</div>{% endif %}
-  <p class="muted small">New patient? <a href="{{ url_for('register') }}">Register them first</a>.</p>
+  <p class="form-link">New patient? <a href="{{ url_for('register') }}">Register them first</a></p>
 </form>
 
 {% if patient %}
-<section class="grid-intake">
-  <div class="card fade-in" style="--i: 1">
-    <h2 class="card-title">Patient</h2>
-    {{ patient_card(patient) }}
-  </div>
+<div class="card form-card fade-in" style="--i: 2">
+  {{ patient_card(patient) }}
 
-  <div class="card fade-in" style="--i: 2">
-    {% if current %}
-      <div class="alert alert-error banner">
-        <strong>Already admitted</strong>
-        <div>Since {{ current.admitted_at|nicetime }} ({{ current.admitted_at|ago }}) ·
-          triage {{ triage_badge(current.triage_level, triage_names) }} ·
-          bed {{ current.bed_code or '—' }} · {{ current.doctor_name or 'no doctor' }}</div>
-        <div><a href="{{ url_for('patient_profile', patient_id=patient.patient_id) }}">Open patient profile →</a></div>
+  {% if current %}
+    <div class="alert alert-error banner" style="margin-top: 16px">
+      <strong>Already admitted</strong>
+      <div>Since {{ current.admitted_at|nicetime }} ({{ current.admitted_at|ago }}) ·
+        triage {{ triage_badge(current.triage_level, triage_names) }} ·
+        bed {{ current.bed_code or '—' }} · {{ current.doctor_name or 'no doctor' }}</div>
+      <div><a href="{{ url_for('patient_profile', patient_id=patient.patient_id) }}">Open patient profile →</a></div>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('intake_analyse') }}" novalidate style="margin-top: 18px">
+    <fieldset {{ 'disabled' if current }}>
+      <h2 class="form-title">Complaint &amp; vitals</h2>
+      <p class="form-intro">Values outside the allowed ranges are rejected.</p>
+      {% if errors %}<div class="alert alert-error">{{ icon('alert', 18) }}<span>Please fix the highlighted fields.</span></div>{% endif %}
+      <input type="hidden" name="patient_id" value="{{ patient.patient_id }}">
+      <div class="field {{ 'has-error' if errors.complaint }}">
+        <label for="complaint">Presenting complaint *</label>
+        <textarea id="complaint" name="complaint" rows="2" placeholder="e.g. Chest pain since morning">{{ v.complaint }}</textarea>
+        {{ field_error(errors, 'complaint') }}
       </div>
-    {% endif %}
-
-    <form method="post" action="{{ url_for('intake_analyse') }}" novalidate>
-      <fieldset {{ 'disabled' if current }}>
-        <h2 class="card-title">Complaint &amp; vitals</h2>
-        {% if errors %}<div class="alert alert-error">Please fix the highlighted fields.</div>{% endif %}
-        <input type="hidden" name="patient_id" value="{{ patient.patient_id }}">
-        <div class="field {{ 'has-error' if errors.complaint }}">
-          <label for="complaint">Presenting complaint *</label>
-          <textarea id="complaint" name="complaint" rows="2" placeholder="e.g. Chest pain since morning">{{ v.complaint }}</textarea>
-          {{ field_error(errors, 'complaint') }}
-        </div>
-        <div class="form-grid vitals-grid">
-          {% for field, label, kind, lo, hi, required in vitals %}
+      {% for pair in vitals|batch(2) %}
+        <div class="row-2">
+          {% for field, label, kind, lo, hi, required in pair %}
             <div class="field {{ 'has-error' if errors.get(field) }}">
               <label for="{{ field }}">{{ label }}{{ ' *' if required }}</label>
               <input id="{{ field }}" name="{{ field }}" value="{{ v.get(field, '') }}" inputmode="decimal"
@@ -53,13 +56,12 @@
             </div>
           {% endfor %}
         </div>
-        <div class="form-actions">
-          <button class="btn">Analyse →</button>
-        </div>
-      </fieldset>
-    </form>
-  </div>
-</section>
+      {% endfor %}
+      <button class="btn btn-block">Analyse {{ icon('arrow', 18) }}</button>
+    </fieldset>
+  </form>
+  <p class="form-link">Not the right patient? <a href="{{ url_for('intake') }}">Search again</a></p>
+</div>
 {% endif %}
 
 {% endblock %}

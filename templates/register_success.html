@@ -1,14 +1,18 @@
 {% extends "base.html" %}
+{% from "_macros.html" import hero, icon %}
 {% block content %}
-<div class="card fade-in success-card">
-  <div class="success-icon">✓</div>
+
+{{ hero("Welcome to MediTrack, " ~ p.full_name.split()[0],
+        "The patient record is saved and the registration was logged by a trigger.",
+        "nurse-chart") }}
+
+<div class="card form-card success-card fade-in" style="--i: 1">
+  <div class="success-icon">{{ icon('check', 34) }}</div>
   <h2>{{ p.full_name }} is registered</h2>
   <p class="muted">New patient ID</p>
   <div class="big-id">#{{ p.patient_id }}</div>
   <p class="muted small">Logged automatically by trigger <code>trg_audit_patient_register</code>.</p>
-  <div class="form-actions center">
-    <a class="btn btn-lg" href="{{ url_for('intake', patient_id=p.patient_id) }}">Start intake now →</a>
-  </div>
-  <p><a href="{{ url_for('register') }}">Register another patient</a></p>
+  <a class="btn btn-lg btn-block" href="{{ url_for('intake', patient_id=p.patient_id) }}">Start intake now {{ icon('arrow', 20) }}</a>
+  <p class="form-link"><a href="{{ url_for('register') }}">Register another patient</a></p>
 </div>
 {% endblock %}

@@ -1,10 +1,16 @@
 {% extends "base.html" %}
+{% from "_macros.html" import hero, icon %}
 {% block content %}
-<div class="card fade-in success-card">
-  <div class="success-icon">✓</div>
+
+{{ hero("Discharged — get well soon",
+        i.patient_name ~ " has left the ward. The bed is ready for the next patient.",
+        "hospital", "Discharge another", url_for('discharge')) }}
+
+<div class="card form-card success-card fade-in" style="--i: 1">
+  <div class="success-icon">{{ icon('check', 34) }}</div>
   <h2>{{ i.patient_name }} discharged</h2>
   <p class="muted">Intake #{{ i.intake_id }} · {{ i.admitted_at|nicetime }} → {{ i.discharged_at|nicetime }}</p>
-  <p class="muted">Length of stay</p>
+  <p class="muted" style="margin-bottom: 0">Length of stay</p>
   <div class="big-id">{{ i.stay_hours|stay }}</div>
   <dl class="review-list narrow">
     <div><dt>Diagnosis</dt><dd>{{ i.diagnosis }}</dd></div>
@@ -13,13 +19,13 @@
   </dl>
   {% if i.bed_code %}
     <div class="trigger-note">
-      Bed <strong>{{ i.bed_code }}</strong> freed automatically by trigger <code>trg_free_bed_on_discharge</code>
+      {{ icon('bed', 18) }} Bed <strong>{{ i.bed_code }}</strong> freed automatically by trigger <code>trg_free_bed_on_discharge</code>
       <span class="pill {{ 'pill-success' if i.bed_status == 'free' else 'pill-danger' }}">now {{ i.bed_status }}</span>
     </div>
   {% endif %}
-  <div class="form-actions center">
-    <a class="btn" href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">Patient profile</a>
-    <a class="btn btn-secondary" href="{{ url_for('discharge') }}">Discharge another</a>
+  <div class="form-actions stacked">
+    <a class="btn btn-block" href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">Patient profile {{ icon('arrow', 18) }}</a>
   </div>
+  <p class="form-link"><a href="{{ url_for('discharge') }}">Discharge another patient</a></p>
 </div>
 {% endblock %}

@@ -1,20 +1,25 @@
 {% extends "base.html" %}
+{% from "_macros.html" import hero, icon %}
 {% block content %}
 
-<nav class="chips fade-in">
+{{ hero("Insights from the data",
+        "9 SQL reports — open “Show SQL” on any card to see the exact query that ran.",
+        "hospital", "Open the SQL console", url_for('console')) }}
+
+<nav class="chips fade-in" style="--i: 1">
   {% for r in reports %}<a class="chip" href="#report-{{ r.id }}"><b>{{ r.id }}</b> {{ r.title }}</a>{% endfor %}
 </nav>
 
 {% for r in reports %}
-<section class="card fade-in report" id="report-{{ r.id }}" style="--i: {{ loop.index }}">
+<section class="card fade-in report" id="report-{{ r.id }}" style="--i: {{ loop.index + 1 }}">
   <div class="card-head">
-    <h2 class="card-title"><span class="menu-num report-num">{{ r.id }}</span> {{ r.title }}</h2>
-    <span class="muted small">{{ r.rows|length }} row{{ '' if r.rows|length == 1 else 's' }}</span>
+    <h2 class="card-title"><span class="report-num">{{ r.id }}</span>{{ r.title }}</h2>
+    <span class="pill pill-muted">{{ r.rows|length }} row{{ '' if r.rows|length == 1 else 's' }}</span>
   </div>
   <p class="muted report-desc">{{ r.description }}</p>
 
   {% if r.error %}
-    <div class="alert alert-error">This report failed: {{ r.error }}</div>
+    <div class="alert alert-error">{{ icon('alert', 18) }}<span>This report failed: {{ r.error }}</span></div>
   {% elif r.rows %}
     <div class="table-wrap">
       <table>
@@ -27,7 +32,7 @@
       </table>
     </div>
   {% else %}
-    <p class="muted">No rows - nothing to report right now.</p>
+    <p class="muted">No rows — nothing to report right now.</p>
   {% endif %}
 
   <details class="sql-block">

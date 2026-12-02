@@ -1,9 +1,14 @@
 {% extends "base.html" %}
-{% from "_macros.html" import triage_badge %}
+{% from "_macros.html" import hero, triage_badge, initials, icon %}
 {% block content %}
-<div class="card fade-in">
+
+{{ hero("Ready to go home?",
+        "Pick a patient to discharge — their bed is freed automatically by a database trigger.",
+        "patient-bed", "Current admissions", url_for('admissions')) }}
+
+<div class="card fade-in" style="--i: 1">
   <div class="card-head">
-    <h2 class="card-title">Choose a patient to discharge</h2>
+    <h2 class="card-title">Choose a patient</h2>
     <span class="muted small">{{ rows|length }} currently admitted</span>
   </div>
   {% if rows %}
@@ -13,13 +18,14 @@
       <tbody>
         {% for r in rows %}
         <tr>
-          <td><a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a></td>
+          <td><div class="name-cell"><span class="mini-avatar">{{ initials(r.patient_name) }}</span>
+              <a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a></div></td>
           <td>{{ triage_badge(r.triage_level, triage_names) }}</td>
-          <td>{% if r.bed_code %}<span class="bed-chip">{{ r.bed_code }}</span>{% else %}—{% endif %}</td>
+          <td>{% if r.bed_code %}<span class="bed-chip">{{ icon('bed', 14) }} {{ r.bed_code }}</span>{% else %}—{% endif %}</td>
           <td>{{ r.doctor_name or '—' }}</td>
           <td>{{ r.admitted_at|nicetime }}</td>
-          <td>{{ r.hours_in_hospital|duration }}</td>
-          <td><a class="btn btn-sm" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge →</a></td>
+          <td><strong>{{ r.hours_in_hospital|duration }}</strong></td>
+          <td><a class="btn btn-sm btn-danger" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge {{ icon('arrow', 14) }}</a></td>
         </tr>
         {% endfor %}
       </tbody>

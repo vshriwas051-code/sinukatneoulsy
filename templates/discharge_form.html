@@ -1,45 +1,47 @@
 {% extends "base.html" %}
-{% from "_macros.html" import triage_badge, field_error %}
+{% from "_macros.html" import hero, triage_badge, field_error, initials, allergy_box, icon %}
 {% block content %}
-<section class="grid-intake">
-  <div class="card fade-in">
-    <h2 class="card-title">Admission</h2>
-    <div class="patient-head">
-      <div class="avatar">{{ i.patient_name[:1] }}</div>
-      <div>
-        <div class="patient-name"><a href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">{{ i.patient_name }}</a></div>
-        <div class="muted">Patient #{{ i.patient_id }} · {{ i.age }} yrs · Intake #{{ i.intake_id }}</div>
-      </div>
-    </div>
-    <dl class="facts">
-      <div><dt>Triage</dt><dd>{{ triage_badge(i.triage_level, triage_names) }}</dd></div>
-      <div><dt>Bed</dt><dd>{{ i.bed_code ~ ' (' ~ i.ward ~ ')' if i.bed_code else '—' }}</dd></div>
-      <div><dt>Doctor</dt><dd>{{ i.doctor_name or '—' }}</dd></div>
-      <div><dt>Department</dt><dd>{{ i.department or '—' }}</dd></div>
-      <div><dt>Admitted</dt><dd>{{ i.admitted_at|nicetime }}</dd></div>
-      <div><dt>In hospital</dt><dd>{{ i.stay_hours|stay }}</dd></div>
-      <div class="span-all"><dt>Complaint</dt><dd>{{ i.complaint }}</dd></div>
-    </dl>
-    {% if i.allergies != 'None' %}<div class="allergy-box"><strong>Allergies:</strong> {{ i.allergies }}</div>{% endif %}
-  </div>
 
-  <form method="post" class="card fade-in" style="--i: 1" novalidate>
-    <h2 class="card-title">Discharge summary</h2>
-    <div class="field {{ 'has-error' if errors.diagnosis }}">
-      <label for="diagnosis">Final diagnosis *</label>
-      <input id="diagnosis" name="diagnosis" value="{{ v.diagnosis }}" placeholder="e.g. Community-acquired pneumonia" autofocus>
-      {{ field_error(errors, 'diagnosis') }}
+{{ hero("Discharge " ~ i.patient_name.split()[0],
+        "Record the final diagnosis and notes. One UPDATE — the trigger takes care of the bed.",
+        "patient-bed") }}
+
+<form method="post" class="card form-card fade-in" style="--i: 1" novalidate>
+  <div class="patient-head">
+    <div class="avatar">{{ initials(i.patient_name) }}</div>
+    <div>
+      <div class="patient-name"><a href="{{ url_for('patient_profile', patient_id=i.patient_id) }}">{{ i.patient_name }}</a></div>
+      <div class="muted small">Patient #{{ i.patient_id }} · Intake #{{ i.intake_id }}</div>
     </div>
-    <div class="field" style="margin-top: 14px">
-      <label for="discharge_notes">Discharge notes</label>
-      <textarea id="discharge_notes" name="discharge_notes" rows="5" placeholder="Medication, follow-up, advice…">{{ v.discharge_notes }}</textarea>
-    </div>
-    <p class="muted small">On submit the database runs <code>UPDATE intakes SET status = 'discharged' …</code>;
-      trigger <code>trg_free_bed_on_discharge</code> then frees the bed and writes the activity log.</p>
-    <div class="form-actions">
-      <a class="btn btn-secondary" href="{{ url_for('discharge') }}">Cancel</a>
-      <button class="btn">Discharge patient</button>
-    </div>
-  </form>
-</section>
+  </div>
+  <div class="chip-row">
+    <span class="info-chip">{{ i.age }} yrs</span>
+    {{ triage_badge(i.triage_level, triage_names) }}
+    {% if i.bed_code %}<span class="bed-chip">{{ icon('bed', 14) }} {{ i.bed_code }} · {{ i.ward }}</span>{% endif %}
+  </div>
+  {{ allergy_box(i.allergies) }}
+  <dl class="facts">
+    <div><dt>Doctor</dt><dd>{{ i.doctor_name or '—' }}</dd></div>
+    <div><dt>Department</dt><dd>{{ i.department or '—' }}</dd></div>
+    <div><dt>Admitted</dt><dd>{{ i.admitted_at|nicetime }}</dd></div>
+    <div><dt>In hospital</dt><dd>{{ i.stay_hours|stay }}</dd></div>
+    <div class="span-all"><dt>Complaint</dt><dd>{{ i.complaint }}</dd></div>
+  </dl>
+
+  <h2 class="form-title" style="margin-top: 6px">Discharge summary</h2>
+  <p class="form-intro">The final diagnosis is required.</p>
+  <div class="field {{ 'has-error' if errors.diagnosis }}">
+    <label for="diagnosis">Final diagnosis *</label>
+    <input id="diagnosis" name="diagnosis" value="{{ v.diagnosis }}" placeholder="e.g. Community-acquired pneumonia" autofocus>
+    {{ field_error(errors, 'diagnosis') }}
+  </div>
+  <div class="field">
+    <label for="discharge_notes">Discharge notes</label>
+    <textarea id="discharge_notes" name="discharge_notes" rows="4" placeholder="Medication, follow-up, advice…">{{ v.discharge_notes }}</textarea>
+  </div>
+  <p class="muted small">Runs <code>UPDATE intakes SET status = 'discharged' …</code>; trigger
+    <code>trg_free_bed_on_discharge</code> then frees the bed and writes the activity log.</p>
+  <button class="btn btn-danger btn-block">Discharge patient</button>
+  <p class="form-link">Changed your mind? <a href="{{ url_for('discharge') }}">Back to the list</a></p>
+</form>
 {% endblock %}
