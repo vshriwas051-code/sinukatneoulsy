@@ -1,17 +1,25 @@
 """MediTrack - Hospital Patient Intake Management (Flask routes)."""
 import os
-from datetime import datetime
+import re
+import sqlite3
+from datetime import date, datetime
 
-from flask import Flask, flash, g, redirect, render_template, url_for
+from flask import Flask, flash, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from db import DB_PATH, get_db, reset_db
-from logic import TRIAGE_NAMES
+from logic import (TRIAGE_NAMES, suggest_bed, suggest_department, suggest_doctor,
+                   suggest_triage)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("MEDITRACK_SECRET", "meditrack-dev-secret")
+app.config["DATABASE"] = DB_PATH  # tests point this at a temporary copy
 
 TS_FMT = "%Y-%m-%d %H:%M:%S"
+GENDERS = ["Male", "Female", "Other"]
+BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"]
+AGE_SQL = ("(strftime('%Y','now','localtime') - strftime('%Y', p.dob)) "
+           "- (strftime('%m-%d','now','localtime') < strftime('%m-%d', p.dob))")
 
 # Sidebar menu: (number, label, endpoint)
 MENU = [
@@ -25,6 +33,9 @@ MENU = [
     ("8", "Reports", "reports"),
     ("9", "SQL console", "console"),
 ]
+# Sub-pages highlight their parent menu entry.
+MENU_PARENT = {"register_success": "register", "intake_analyse": "intake",
+               "intake_confirm": "intake", "intake_success": "intake"}
 
 
 # --------------------------------------------------------------------------
@@ -32,7 +43,7 @@ MENU = [
 # --------------------------------------------------------------------------
 def db():
     if "db" not in g:
-        g.db = get_db()
+        g.db = get_db(app.config["DATABASE"])
     return g.db
 
 
@@ -43,6 +54,28 @@ def close_db(_exc=None):
         conn.close()
 
 
+def friendly_db_error(exc):
+    """Turn a sqlite3 error raised by a trigger or constraint into plain English."""
+    text = str(exc)
+    known = [
+        ("Patient is already admitted",
+         "This patient is already admitted. Discharge them before starting a new intake."),
+        ("Bed is already occupied",
+         "That bed has just been taken by another patient. Please choose a different bed."),
+        ("Date of birth cannot be in the future", "Date of birth cannot be in the future."),
+        ("UNIQUE constraint failed: patients.phone",
+         "This phone number is already registered to another patient."),
+        ("FOREIGN KEY constraint failed",
+         "The selected doctor, department or bed no longer exists. Please choose again."),
+        ("CHECK constraint failed",
+         "One of the values is outside the allowed range. Please check the form."),
+    ]
+    for needle, message in known:
+        if needle in text:
+            return message
+    return "The database rejected this change: " + text
+
+
 # --------------------------------------------------------------------------
 # Template helpers
 # --------------------------------------------------------------------------
@@ -50,6 +83,7 @@ def close_db(_exc=None):
 def inject_globals():
     return {
         "menu": MENU,
+        "active_endpoint": MENU_PARENT.get(request.endpoint, request.endpoint),
         "triage_names": TRIAGE_NAMES,
         "now_str": datetime.now().strftime("%a, %d %b %Y  %H:%M"),
     }
@@ -77,6 +111,18 @@ def nicetime(ts):
         return datetime.strptime(ts, TS_FMT).strftime("%d %b, %H:%M")
     except (TypeError, ValueError):
         return ts or ""
+
+
+def get_patient(conn, patient_id):
+    return conn.execute(f"SELECT p.*, {AGE_SQL} AS age FROM patients p WHERE p.patient_id = ?",
+                        (patient_id,)).fetchone()
+
+
+def get_open_admission(conn, patient_id):
+    return conn.execute(
+        "SELECT i.*, b.bed_code, d.full_name AS doctor_name FROM intakes i "
+        "LEFT JOIN beds b ON b.bed_id = i.bed_id LEFT JOIN doctors d ON d.doctor_id = i.doctor_id "
+        "WHERE i.patient_id = ? AND i.status = 'admitted'", (patient_id,)).fetchone()
 
 
 # --------------------------------------------------------------------------
@@ -132,6 +178,316 @@ def dashboard():
 
 
 # --------------------------------------------------------------------------
+# 2 Register patient
+# --------------------------------------------------------------------------
+PATIENT_FIELDS = ["full_name", "dob", "gender", "blood_group", "phone", "address",
+                  "emergency_name", "emergency_phone", "allergies"]
+
+
+def clean_patient_form(form):
+    v = {f: (form.get(f) or "").strip() for f in PATIENT_FIELDS}
+    v["full_name"] = re.sub(r"\s+", " ", v["full_name"])
+    for f in ("phone", "emergency_phone"):
+        v[f] = re.sub(r"[\s-]", "", v[f])  # allow "98450 12345" / "98450-12345"
+    return v
+
+
+def validate_patient(conn, v):
+    errors = {}
+    if len(v["full_name"]) < 2:
+        errors["full_name"] = "Name must be at least 2 characters."
+
+    try:
+        dob = datetime.strptime(v["dob"], "%Y-%m-%d").date()
+        if dob > date.today():
+            errors["dob"] = "Date of birth cannot be in the future."
+        elif dob < date(1900, 1, 1):
+            errors["dob"] = "Date of birth cannot be before 1900."
+    except ValueError:
+        errors["dob"] = "Enter a valid date of birth."
+
+    if v["gender"] not in GENDERS:
+        errors["gender"] = "Choose a gender."
+    if v["blood_group"] not in BLOOD_GROUPS:
+        errors["blood_group"] = "Choose a blood group (or Unknown)."
+
+    if not re.fullmatch(r"\d{10}", v["phone"]):
+        errors["phone"] = "Phone must be exactly 10 digits."
+    else:
+        existing = conn.execute("SELECT patient_id, full_name FROM patients WHERE phone = ?",
+                                (v["phone"],)).fetchone()
+        if existing:
+            errors["phone"] = (f"This phone is already registered to patient "
+                               f"#{existing['patient_id']} ({existing['full_name']}).")
+
+    if v["emergency_phone"] and not re.fullmatch(r"\d{10}", v["emergency_phone"]):
+        errors["emergency_phone"] = "Emergency phone must be exactly 10 digits."
+    return errors
+
+
+def render_register(mode, v=None, errors=None, status=200):
+    return render_template("register.html", title="Register patient", mode=mode,
+                           v=v or {}, errors=errors or {}, genders=GENDERS,
+                           blood_groups=BLOOD_GROUPS, fields=PATIENT_FIELDS,
+                           today=date.today().isoformat()), status
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "GET":
+        return render_register("form")
+
+    conn = db()
+    v = clean_patient_form(request.form)
+    action = request.form.get("action", "review")
+    if action == "edit":
+        return render_register("form", v)
+
+    errors = validate_patient(conn, v)
+    if errors:
+        return render_register("form", v, errors, 400)
+    if action != "save":
+        return render_register("review", v)
+
+    try:
+        cur = conn.execute(
+            "INSERT INTO patients (full_name, dob, gender, blood_group, phone, address, "
+            "emergency_name, emergency_phone, allergies) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (v["full_name"], v["dob"], v["gender"], v["blood_group"], v["phone"],
+             v["address"] or None, v["emergency_name"] or None,
+             v["emergency_phone"] or None, v["allergies"] or "None"),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as e:
+        conn.rollback()
+        message = friendly_db_error(e)
+        errors = {"_form": message}
+        if "phone" in str(e):
+            errors["phone"] = message
+        return render_register("form", v, errors, 400)
+    return redirect(url_for("register_success", patient_id=cur.lastrowid))
+
+
+@app.route("/register/success/<int:patient_id>")
+def register_success(patient_id):
+    patient = get_patient(db(), patient_id)
+    if patient is None:
+        return redirect(url_for("register"))
+    return render_template("register_success.html", title="Patient registered", p=patient)
+
+
+# --------------------------------------------------------------------------
+# 3 Patient intake
+# --------------------------------------------------------------------------
+# (field, label, type, min, max, required). weight is exclusive (0, 400).
+VITALS = [
+    ("bp_systolic", "BP systolic", int, 40, 300, True),
+    ("bp_diastolic", "BP diastolic", int, 20, 200, True),
+    ("pulse", "Pulse", int, 20, 250, True),
+    ("temperature", "Temperature °C", float, 30, 45, True),
+    ("spo2", "SpO2 %", int, 50, 100, True),
+    ("weight", "Weight kg", float, 0, 400, False),
+]
+
+
+def validate_vitals(form):
+    """Return (raw_values, typed_values, errors) for the intake form."""
+    raw = {"complaint": (form.get("complaint") or "").strip()}
+    vals = {"complaint": raw["complaint"]}
+    errors = {}
+    if len(raw["complaint"]) < 3:
+        errors["complaint"] = "Describe the presenting complaint."
+    for field, label, kind, lo, hi, required in VITALS:
+        raw[field] = (form.get(field) or "").strip()
+        if raw[field] == "":
+            vals[field] = None
+            if required:
+                errors[field] = f"{label} is required."
+            continue
+        try:
+            value = kind(raw[field])
+        except ValueError:
+            errors[field] = f"{label} must be a number."
+            continue
+        if field == "weight":
+            ok = lo < value < hi
+            rule = f"more than {lo} and less than {hi}"
+        else:
+            ok = lo <= value <= hi
+            rule = f"between {lo} and {hi}"
+        if not ok:
+            errors[field] = f"{label} must be {rule}."
+        vals[field] = value
+    if ("bp_systolic" not in errors and "bp_diastolic" not in errors
+            and vals.get("bp_systolic") and vals.get("bp_diastolic")
+            and vals["bp_diastolic"] >= vals["bp_systolic"]):
+        errors["bp_diastolic"] = "Diastolic must be lower than systolic."
+    return raw, vals, errors
+
+
+def find_patient(conn, query):
+    """Patient by exact ID or exact 10-digit phone. Returns (row, error)."""
+    q = query.strip().lstrip("#")
+    if not q.isdigit():
+        return None, "Enter a patient ID or a 10-digit phone number."
+    if len(q) == 10:
+        row = conn.execute("SELECT patient_id FROM patients WHERE phone = ?", (q,)).fetchone()
+    else:
+        row = conn.execute("SELECT patient_id FROM patients WHERE patient_id = ?", (int(q),)).fetchone()
+    if row is None:
+        return None, f"No patient found for “{query.strip()}”."
+    return get_patient(conn, row["patient_id"]), None
+
+
+def render_intake(patient=None, raw=None, errors=None, search_error=None, q="", status=200):
+    conn = db()
+    current = get_open_admission(conn, patient["patient_id"]) if patient else None
+    return render_template("intake.html", title="Patient intake", patient=patient,
+                           current=current, v=raw or {}, errors=errors or {},
+                           search_error=search_error, q=q, vitals=VITALS), status
+
+
+@app.route("/intake")
+def intake():
+    q = (request.args.get("q") or request.args.get("patient_id") or "").strip()
+    if not q:
+        return render_intake()
+    patient, error = find_patient(db(), q)
+    return render_intake(patient, search_error=error, q=q, status=404 if error else 200)
+
+
+def intake_options(conn):
+    departments = conn.execute("SELECT dept_id, name FROM departments ORDER BY name").fetchall()
+    doctors = conn.execute(
+        "SELECT d.doctor_id, d.full_name, d.specialization, d.dept_id, d.max_patients, "
+        "dp.name AS dept_name, COUNT(i.intake_id) AS load "
+        "FROM doctors d JOIN departments dp ON dp.dept_id = d.dept_id "
+        "LEFT JOIN intakes i ON i.doctor_id = d.doctor_id AND i.status = 'admitted' "
+        "WHERE d.is_active = 1 GROUP BY d.doctor_id ORDER BY dp.name, d.full_name").fetchall()
+    beds = conn.execute(
+        "SELECT bed_id, bed_code, ward FROM beds WHERE status = 'free' "
+        "ORDER BY CASE ward WHEN 'ICU' THEN 1 WHEN 'Emergency' THEN 2 ELSE 3 END, bed_code"
+    ).fetchall()
+    return departments, doctors, beds
+
+
+def render_review(patient, raw, vals, chosen=None, error=None, status=200):
+    """Compute suggestions and show the review screen (step 3)."""
+    conn = db()
+    level, reasons = suggest_triage(vals)
+    dept_name, dept_reason = suggest_department(patient["age"], level, vals["complaint"])
+    dept = conn.execute("SELECT dept_id, name FROM departments WHERE name = ?", (dept_name,)).fetchone()
+    doc = suggest_doctor(conn, dept["dept_id"]) if dept else None
+    bed = suggest_bed(conn, level)
+    suggestion = {
+        "triage": level, "reasons": reasons,
+        "dept_id": dept["dept_id"] if dept else None, "dept_name": dept_name,
+        "dept_reason": dept_reason,
+        "doctor_id": doc[0]["doctor_id"] if doc else None,
+        "doctor_name": doc[0]["full_name"] if doc else None,
+        "doctor_load": doc[1] if doc else None,
+        "doctor_max": doc[0]["max_patients"] if doc else None,
+        "bed_id": bed[0]["bed_id"] if bed else None,
+        "bed_code": bed[0]["bed_code"] if bed else None,
+        "ward": bed[1] if bed else None, "bed_note": bed[2] if bed else "Hospital is full - no free bed.",
+    }
+    selected = chosen or {k: suggestion[k] for k in ("triage", "dept_id", "doctor_id", "bed_id")}
+    departments, doctors, beds = intake_options(conn)
+    return render_template("intake_review.html", title="Patient intake", patient=patient,
+                           raw=raw, s=suggestion, sel=selected, error=error,
+                           departments=departments, doctors=doctors, beds=beds), status
+
+
+def _patient_from_form(conn):
+    try:
+        return get_patient(conn, int(request.form.get("patient_id", "")))
+    except ValueError:
+        return None
+
+
+@app.route("/intake/analyse", methods=["POST"])
+def intake_analyse():
+    conn = db()
+    patient = _patient_from_form(conn)
+    if patient is None:
+        flash("Patient not found. Search again.", "error")
+        return redirect(url_for("intake"))
+    if get_open_admission(conn, patient["patient_id"]):
+        return redirect(url_for("intake", patient_id=patient["patient_id"]))
+    raw, vals, errors = validate_vitals(request.form)
+    if errors:
+        return render_intake(patient, raw, errors, status=400)
+    return render_review(patient, raw, vals)
+
+
+def _optional_int(name):
+    value = (request.form.get(name) or "").strip()
+    return int(value) if value else None
+
+
+@app.route("/intake/confirm", methods=["POST"])
+def intake_confirm():
+    conn = db()
+    patient = _patient_from_form(conn)
+    if patient is None:
+        flash("Patient not found. Search again.", "error")
+        return redirect(url_for("intake"))
+    raw, vals, errors = validate_vitals(request.form)
+    if errors:
+        return render_intake(patient, raw, errors, status=400)
+    try:
+        chosen = {"triage": int(request.form["triage_level"]),
+                  "dept_id": _optional_int("dept_id"),
+                  "doctor_id": _optional_int("doctor_id"),
+                  "bed_id": _optional_int("bed_id")}
+    except (KeyError, ValueError):
+        return render_review(patient, raw, vals, error="Invalid selection. Please choose again.",
+                             status=400)
+    if chosen["triage"] not in TRIAGE_NAMES:
+        return render_review(patient, raw, vals, error="Choose a triage level from 1 to 5.", status=400)
+
+    level, reasons = suggest_triage(vals)
+    reason = "; ".join(reasons)
+    if chosen["triage"] != level:
+        reason = f"Staff override to level {chosen['triage']} (system suggested {level}: {reason})"
+
+    try:
+        cur = conn.execute(
+            "INSERT INTO intakes (patient_id, doctor_id, dept_id, bed_id, complaint, "
+            "bp_systolic, bp_diastolic, pulse, temperature, spo2, weight, triage_level, triage_reason) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (patient["patient_id"], chosen["doctor_id"], chosen["dept_id"], chosen["bed_id"],
+             vals["complaint"], vals["bp_systolic"], vals["bp_diastolic"], vals["pulse"],
+             vals["temperature"], vals["spo2"], vals["weight"], chosen["triage"], reason),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as e:
+        conn.rollback()
+        message = friendly_db_error(e)
+        if "already admitted" in str(e):
+            flash(message, "error")
+            return redirect(url_for("intake", patient_id=patient["patient_id"]))
+        if "Bed is already occupied" in str(e):
+            chosen["bed_id"] = None  # make staff pick again from the refreshed list
+        return render_review(patient, raw, vals, chosen, error=message, status=409)
+    return redirect(url_for("intake_success", intake_id=cur.lastrowid))
+
+
+@app.route("/intake/success/<int:intake_id>")
+def intake_success(intake_id):
+    row = db().execute(
+        "SELECT i.*, p.full_name AS patient_name, d.full_name AS doctor_name, "
+        "dp.name AS department, b.bed_code, b.ward "
+        "FROM intakes i JOIN patients p ON p.patient_id = i.patient_id "
+        "LEFT JOIN doctors d ON d.doctor_id = i.doctor_id "
+        "LEFT JOIN departments dp ON dp.dept_id = i.dept_id "
+        "LEFT JOIN beds b ON b.bed_id = i.bed_id WHERE i.intake_id = ?", (intake_id,)).fetchone()
+    if row is None:
+        return redirect(url_for("intake"))
+    return render_template("intake_success.html", title="Patient admitted", i=row)
+
+
+# --------------------------------------------------------------------------
 # Placeholder pages (replaced in later stages)
 # --------------------------------------------------------------------------
 def _placeholder(endpoint, rule, title):
@@ -140,8 +496,15 @@ def _placeholder(endpoint, rule, title):
     app.add_url_rule(rule, endpoint, view)
 
 
-for _num, _label, _endpoint in MENU[1:]:
+for _num, _label, _endpoint in MENU[3:]:
     _placeholder(_endpoint, "/" + _endpoint, _label)
+
+
+@app.route("/patient/<int:patient_id>")
+def patient_profile(patient_id):
+    patient = get_patient(db(), patient_id)
+    title = f"Patient #{patient_id} · {patient['full_name']}" if patient else f"Patient #{patient_id}"
+    return render_template("placeholder.html", title=title)
 
 
 # --------------------------------------------------------------------------
@@ -151,7 +514,7 @@ for _num, _label, _endpoint in MENU[1:]:
 def reset():
     close_db()  # the file cannot be deleted while this request holds it open
     try:
-        reset_db()
+        reset_db(app.config["DATABASE"])
     except PermissionError:
         flash("Could not reset: meditrack.db is open in another program "
               "(e.g. DB Browser for SQLite). Close it and try again.", "error")

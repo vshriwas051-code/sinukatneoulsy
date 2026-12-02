@@ -103,9 +103,13 @@ BEGIN
 END;
 
 -- 2. Cannot admit into a bed that is already occupied.
+--    (Skipped when the patient is already admitted, so that case always reports
+--    trigger 1's message - SQLite does not guarantee the order triggers fire in.)
 CREATE TRIGGER IF NOT EXISTS trg_block_occupied_bed
 BEFORE INSERT ON intakes
 WHEN NEW.bed_id IS NOT NULL
+ AND NOT EXISTS (SELECT 1 FROM intakes
+                 WHERE patient_id = NEW.patient_id AND status = 'admitted')
 BEGIN
     SELECT RAISE(ABORT, 'Bed is already occupied')
     WHERE (SELECT status FROM beds WHERE bed_id = NEW.bed_id) = 'occupied';

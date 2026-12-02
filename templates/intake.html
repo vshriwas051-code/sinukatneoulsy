@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import patient_card, field_error, steps, triage_badge %}
+{% block content %}
+
+{{ steps(2 if patient else 1) }}
+
+<form method="get" action="{{ url_for('intake') }}" class="card fade-in search-bar">
+  <label for="q">Find patient by ID or 10-digit phone</label>
+  <div class="search-row">
+    <input id="q" name="q" value="{{ q or (patient.patient_id if patient else '') }}"
+           placeholder="e.g. 12 or 9845012345" inputmode="numeric" {{ 'autofocus' if not patient }}>
+    <button class="btn">Search</button>
+  </div>
+  {% if search_error %}<div class="field-error">{{ search_error }}</div>{% endif %}
+  <p class="muted small">New patient? <a href="{{ url_for('register') }}">Register them first</a>.</p>
+</form>
+
+{% if patient %}
+<section class="grid-intake">
+  <div class="card fade-in" style="--i: 1">
+    <h2 class="card-title">Patient</h2>
+    {{ patient_card(patient) }}
+  </div>
+
+  <div class="card fade-in" style="--i: 2">
+    {% if current %}
+      <div class="alert alert-error banner">
+        <strong>Already admitted</strong>
+        <div>Since {{ current.admitted_at|nicetime }} ({{ current.admitted_at|ago }}) ·
+          triage {{ triage_badge(current.triage_level, triage_names) }} ·
+          bed {{ current.bed_code or '—' }} · {{ current.doctor_name or 'no doctor' }}</div>
+        <div><a href="{{ url_for('patient_profile', patient_id=patient.patient_id) }}">Open patient profile →</a></div>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('intake_analyse') }}" novalidate>
+      <fieldset {{ 'disabled' if current }}>
+        <h2 class="card-title">Complaint &amp; vitals</h2>
+        {% if errors %}<div class="alert alert-error">Please fix the highlighted fields.</div>{% endif %}
+        <input type="hidden" name="patient_id" value="{{ patient.patient_id }}">
+        <div class="field {{ 'has-error' if errors.complaint }}">
+          <label for="complaint">Presenting complaint *</label>
+          <textarea id="complaint" name="complaint" rows="2" placeholder="e.g. Chest pain since morning">{{ v.complaint }}</textarea>
+          {{ field_error(errors, 'complaint') }}
+        </div>
+        <div class="form-grid vitals-grid">
+          {% for field, label, kind, lo, hi, required in vitals %}
+            <div class="field {{ 'has-error' if errors.get(field) }}">
+              <label for="{{ field }}">{{ label }}{{ ' *' if required }}</label>
+              <input id="{{ field }}" name="{{ field }}" value="{{ v.get(field, '') }}" inputmode="decimal"
+                     placeholder="{{ lo }}–{{ hi }}">
+              {{ field_error(errors, field) }}
+            </div>
+          {% endfor %}
+        </div>
+        <div class="form-actions">
+          <button class="btn">Analyse →</button>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% endblock %}

@@ -16,7 +16,7 @@
     <nav class="menu">
       {% for num, label, endpoint in menu %}
         <a href="{{ url_for(endpoint) }}"
-           class="menu-item{% if request.endpoint == endpoint %} active{% endif %}">
+           class="menu-item{% if active_endpoint == endpoint %} active{% endif %}">
           <span class="menu-num">{{ num }}</span>{{ label }}
         </a>
       {% endfor %}

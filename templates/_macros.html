@@ -1,0 +1,40 @@
+{% macro triage_badge(level, names) -%}
+  <span class="badge triage-{{ level }}">{{ level }} · {{ names[level] }}</span>
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+  {% if errors.get(name) %}<div class="field-error">{{ errors[name] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro patient_card(p) -%}
+  <div class="patient-card">
+    <div class="patient-head">
+      <div class="avatar">{{ p.full_name[:1] }}</div>
+      <div>
+        <div class="patient-name">{{ p.full_name }}</div>
+        <div class="muted">Patient #{{ p.patient_id }}</div>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>Age</dt><dd>{{ p.age }} yrs</dd></div>
+      <div><dt>Gender</dt><dd>{{ p.gender }}</dd></div>
+      <div><dt>Blood group</dt><dd>{{ p.blood_group }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ p.phone }}</dd></div>
+    </dl>
+    {% if p.allergies and p.allergies != 'None' %}
+      <div class="allergy-box"><strong>Allergies:</strong> {{ p.allergies }}</div>
+    {% else %}
+      <div class="muted small">No known allergies</div>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro steps(current) -%}
+  <ol class="steps">
+    {% for label in ['Find patient', 'Vitals & complaint', 'Review & confirm'] %}
+      <li class="{% if loop.index < current %}done{% elif loop.index == current %}current{% endif %}">
+        <span>{{ loop.index }}</span>{{ label }}
+      </li>
+    {% endfor %}
+  </ol>
+{%- endmacro %}

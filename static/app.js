@@ -44,3 +44,24 @@
     if (flash.classList.contains("flash-success")) setTimeout(dismiss, 6000);
   });
 })();
+
+// Intake review: when staff change the department, pre-select the least busy
+// doctor of that department (lowest load, then lowest id - same rule as logic.py).
+(function () {
+  "use strict";
+  var dept = document.getElementById("dept_id");
+  var doctor = document.getElementById("doctor_id");
+  if (!dept || !doctor) return;
+  dept.addEventListener("change", function () {
+    var best = null;
+    doctor.querySelectorAll("option[data-dept]").forEach(function (opt) {
+      if (opt.getAttribute("data-dept") !== dept.value) return;
+      var load = parseInt(opt.getAttribute("data-load"), 10);
+      var id = parseInt(opt.value, 10);
+      if (!best || load < best.load || (load === best.load && id < best.id)) {
+        best = { opt: opt, load: load, id: id };
+      }
+    });
+    if (best) best.opt.selected = true;
+  });
+})();
