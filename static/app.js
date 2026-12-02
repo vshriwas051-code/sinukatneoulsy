@@ -73,3 +73,23 @@ document.querySelectorAll("tr.row-link[data-href]").forEach(function (row) {
     window.location.href = row.getAttribute("data-href");
   });
 });
+
+// SQL console: clickable examples fill the box and run; Ctrl/Cmd+Enter runs.
+(function () {
+  "use strict";
+  var form = document.getElementById("console-form");
+  var box = document.getElementById("sql");
+  if (!form || !box) return;
+  document.querySelectorAll(".example[data-sql]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      box.value = btn.getAttribute("data-sql");
+      form.submit();
+    });
+  });
+  box.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      form.submit();
+    }
+  });
+})();

@@ -7,9 +7,11 @@ from datetime import date, datetime
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
-from db import DB_PATH, get_db, reset_db
+from db import DB_PATH, get_db, get_readonly_db, reset_db
+from db_shell import MAX_ROWS, open_readonly, run_query
 from logic import (TRIAGE_NAMES, suggest_bed, suggest_department, suggest_doctor,
                    suggest_triage)
+from reports import REPORTS, run_report
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("MEDITRACK_SECRET", "meditrack-dev-secret")
@@ -662,16 +664,56 @@ def doctors():
 
 
 # --------------------------------------------------------------------------
-# Placeholder pages (replaced in later stages)
+# 8 Reports (fixed SQL, run on a read-only connection)
 # --------------------------------------------------------------------------
-def _placeholder(endpoint, rule, title):
-    def view():
-        return render_template("placeholder.html", title=title)
-    app.add_url_rule(rule, endpoint, view)
+@app.route("/reports")
+def reports():
+    results = []
+    conn = get_readonly_db(app.config["DATABASE"])
+    try:
+        for rep in REPORTS:
+            try:
+                columns, rows = run_report(conn, rep)
+                results.append({**rep, "columns": columns, "rows": rows, "error": None})
+            except sqlite3.Error as e:
+                app.logger.exception("Report %s failed", rep["id"])
+                results.append({**rep, "columns": [], "rows": [], "error": str(e)})
+    finally:
+        conn.close()
+    return render_template("reports.html", title="Reports", reports=results)
 
 
-for _num, _label, _endpoint in MENU[7:]:
-    _placeholder(_endpoint, "/" + _endpoint, _label)
+# --------------------------------------------------------------------------
+# 9 SQL console (read-only connection; same engine as db_shell.py)
+# --------------------------------------------------------------------------
+CONSOLE_EXAMPLES = [
+    ("Tables", ".tables"),
+    ("Triggers", ".triggers"),
+    ("Schema of intakes", ".schema intakes"),
+    ("Current admissions view", "SELECT * FROM v_current_admissions ORDER BY triage_level;"),
+    ("Ward occupancy", "SELECT * FROM v_ward_occupancy;"),
+    ("Free ICU beds", "SELECT bed_code, ward FROM beds WHERE ward = 'ICU' AND status = 'free';"),
+    ("Latest audit log", "SELECT * FROM activity_log ORDER BY logged_at DESC LIMIT 15;"),
+    ("Visits per patient (JOIN + GROUP BY)",
+     "SELECT p.full_name, COUNT(i.intake_id) AS visits\nFROM patients p\n"
+     "LEFT JOIN intakes i ON i.patient_id = p.patient_id\nGROUP BY p.patient_id\n"
+     "ORDER BY visits DESC;"),
+    ("Try a DELETE (blocked)", "DELETE FROM patients WHERE patient_id = 1;"),
+]
+
+
+@app.route("/console", methods=["GET", "POST"])
+def console():
+    sql = (request.form.get("sql") if request.method == "POST" else request.args.get("sql")) or ""
+    result = None
+    if sql.strip():
+        conn = open_readonly(app.config["DATABASE"])
+        try:
+            result = run_query(conn, sql)
+        finally:
+            conn.close()
+    return render_template("console.html", title="SQL console", sql=sql, result=result,
+                           examples=CONSOLE_EXAMPLES, max_rows=MAX_ROWS)
 
 
 # --------------------------------------------------------------------------

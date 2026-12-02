@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+
+<nav class="chips fade-in">
+  {% for r in reports %}<a class="chip" href="#report-{{ r.id }}"><b>{{ r.id }}</b> {{ r.title }}</a>{% endfor %}
+</nav>
+
+{% for r in reports %}
+<section class="card fade-in report" id="report-{{ r.id }}" style="--i: {{ loop.index }}">
+  <div class="card-head">
+    <h2 class="card-title"><span class="menu-num report-num">{{ r.id }}</span> {{ r.title }}</h2>
+    <span class="muted small">{{ r.rows|length }} row{{ '' if r.rows|length == 1 else 's' }}</span>
+  </div>
+  <p class="muted report-desc">{{ r.description }}</p>
+
+  {% if r.error %}
+    <div class="alert alert-error">This report failed: {{ r.error }}</div>
+  {% elif r.rows %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr>{% for c in r.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in r.rows %}
+            <tr>{% for v in row %}<td>{{ '—' if v is none else v }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No rows - nothing to report right now.</p>
+  {% endif %}
+
+  <details class="sql-block">
+    <summary>Show SQL</summary>
+    <pre><code>{{ r.sql }}</code></pre>
+    <a class="small" href="{{ url_for('console', sql=r.sql) }}">Open in SQL console →</a>
+  </details>
+</section>
+{% endfor %}
+
+{% endblock %}

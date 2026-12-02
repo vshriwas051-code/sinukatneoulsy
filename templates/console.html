@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+
+<form method="post" action="{{ url_for('console') }}" class="card fade-in" id="console-form">
+  <div class="card-head">
+    <h2 class="card-title">Run SQL <span class="pill pill-success">read-only</span></h2>
+    <span class="muted small">One statement at a time · up to {{ max_rows }} rows · Ctrl+Enter to run</span>
+  </div>
+  <textarea name="sql" id="sql" class="code-input" rows="7" spellcheck="false"
+            placeholder="SELECT * FROM patients LIMIT 10;   or   .tables">{{ sql }}</textarea>
+  <div class="form-actions between">
+    <span class="muted small">Shortcuts: <code>.tables</code> <code>.views</code> <code>.triggers</code> <code>.indexes</code> <code>.schema &lt;name&gt;</code></span>
+    <button class="btn">Run ▶</button>
+  </div>
+  <div class="examples">
+    <span class="muted small">Examples:</span>
+    {% for label, q in examples %}
+      <button type="button" class="chip example" data-sql="{{ q }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+</form>
+
+{% if result %}
+<section class="card fade-in" style="--i: 1">
+  {% if not result.ok %}
+    <div class="alert alert-error console-error">{{ result.message }}</div>
+  {% elif result.schema is not none %}
+    <div class="card-head"><h2 class="card-title">Schema</h2><span class="muted small">{{ result.row_count }} object{{ '' if result.row_count == 1 else 's' }}</span></div>
+    {% for type, name, ddl in result.schema %}
+      <div class="schema-item">
+        <div class="muted small">{{ type }} <strong>{{ name }}</strong></div>
+        <pre><code>{{ ddl }};</code></pre>
+      </div>
+    {% endfor %}
+  {% elif result.columns %}
+    <div class="card-head">
+      <h2 class="card-title">Result</h2>
+      <span class="muted small">
+        {{ result.row_count }} row{{ '' if result.row_count == 1 else 's' }}{% if result.truncated %} (showing first {{ result.rows|length }}){% endif %}
+        {% if result.ms %} · {{ '%.1f'|format(result.ms) }} ms{% endif %}
+      </span>
+    </div>
+    <div class="table-wrap result-table">
+      <table>
+        <thead><tr>{% for c in result.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in result.rows %}
+            <tr>{% for v in row %}<td>{% if v is none %}<span class="null">NULL</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>
+          {% else %}
+            <tr><td colspan="{{ result.columns|length }}" class="muted">No rows.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <pre class="console-message">{{ result.message }}</pre>
+  {% endif %}
+</section>
+{% endif %}
+
+{% endblock %}
