@@ -4,7 +4,7 @@ import re
 import sqlite3
 from datetime import date, datetime
 
-from flask import Flask, flash, g, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from db import DB_PATH, get_db, reset_db
@@ -35,7 +35,9 @@ MENU = [
 ]
 # Sub-pages highlight their parent menu entry.
 MENU_PARENT = {"register_success": "register", "intake_analyse": "intake",
-               "intake_confirm": "intake", "intake_success": "intake"}
+               "intake_confirm": "intake", "intake_success": "intake",
+               "patient_profile": "find", "discharge_form": "discharge",
+               "discharge_done": "discharge"}
 
 
 # --------------------------------------------------------------------------
@@ -111,6 +113,39 @@ def nicetime(ts):
         return datetime.strptime(ts, TS_FMT).strftime("%d %b, %H:%M")
     except (TypeError, ValueError):
         return ts or ""
+
+
+@app.template_filter("duration")
+def duration(hours):
+    """Short time-in-hospital: 0.4 -> '24m', 5.2 -> '5h', 51 -> '2d 3h'."""
+    if hours is None:
+        return "—"
+    minutes = int(round(float(hours) * 60))
+    if minutes < 60:
+        return f"{minutes}m"
+    if minutes < 24 * 60:
+        return f"{minutes // 60}h"
+    days, rest = divmod(minutes, 24 * 60)
+    return f"{days}d {rest // 60}h"
+
+
+@app.template_filter("stay")
+def stay(hours):
+    """Long length of stay: 52.3 -> '2 days 4 hours'."""
+    if hours is None:
+        return "—"
+    minutes = int(round(float(hours) * 60))
+    days, rest = divmod(minutes, 24 * 60)
+    hrs, mins = divmod(rest, 60)
+
+    def plural(n, word):
+        return f"{n} {word}{'' if n == 1 else 's'}"
+
+    if days:
+        return plural(days, "day") + (" " + plural(hrs, "hour") if hrs else "")
+    if hrs:
+        return plural(hrs, "hour")
+    return plural(mins, "minute")
 
 
 def get_patient(conn, patient_id):
@@ -488,6 +523,145 @@ def intake_success(intake_id):
 
 
 # --------------------------------------------------------------------------
+# 4 Current admissions
+# --------------------------------------------------------------------------
+@app.route("/admissions")
+def admissions():
+    rows = db().execute(
+        "SELECT * FROM v_current_admissions ORDER BY triage_level ASC, admitted_at ASC").fetchall()
+    return render_template("admissions.html", title="Current admissions", rows=rows)
+
+
+# --------------------------------------------------------------------------
+# 5 Find patient + profile
+# --------------------------------------------------------------------------
+@app.route("/find")
+def find():
+    conn = db()
+    q = (request.args.get("q") or "").strip()
+    term = q.lstrip("#")
+    if not q:
+        rows = conn.execute("SELECT * FROM v_patient_summary ORDER BY patient_id DESC").fetchall()
+        caption = f"All patients ({len(rows)}), newest first"
+    elif term.isdigit() and len(term) == 10:
+        rows = conn.execute("SELECT * FROM v_patient_summary WHERE phone = ?", (term,)).fetchall()
+        caption = f"Phone {term}"
+    elif term.isdigit():
+        rows = conn.execute("SELECT * FROM v_patient_summary WHERE patient_id = ?", (int(term),)).fetchall()
+        caption = f"Patient ID {term}"
+    else:
+        # LIKE is case-insensitive for ASCII; escape % and _ so they match literally
+        pattern = "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
+        rows = conn.execute("SELECT * FROM v_patient_summary WHERE full_name LIKE ? ESCAPE '\\' "
+                            "ORDER BY full_name", (pattern,)).fetchall()
+        caption = f"Name contains “{q}”"
+    return render_template("find.html", title="Find patient", q=q, rows=rows, caption=caption)
+
+
+@app.route("/patient/<int:patient_id>")
+def patient_profile(patient_id):
+    conn = db()
+    patient = get_patient(conn, patient_id)
+    if patient is None:
+        abort(404, f"There is no patient #{patient_id}.")
+    current = get_open_admission(conn, patient_id)
+    visits = conn.execute(
+        "SELECT i.*, d.full_name AS doctor_name, dp.name AS department, b.bed_code, "
+        "ROUND((julianday(COALESCE(i.discharged_at, datetime('now','localtime'))) "
+        "       - julianday(i.admitted_at)) * 24, 1) AS stay_hours "
+        "FROM intakes i LEFT JOIN doctors d ON d.doctor_id = i.doctor_id "
+        "LEFT JOIN departments dp ON dp.dept_id = i.dept_id "
+        "LEFT JOIN beds b ON b.bed_id = i.bed_id "
+        "WHERE i.patient_id = ? ORDER BY i.admitted_at DESC", (patient_id,)).fetchall()
+    return render_template("patient.html", title=f"Patient #{patient_id} · {patient['full_name']}",
+                           p=patient, current=current, visits=visits,
+                           latest=visits[0] if visits else None)
+
+
+# --------------------------------------------------------------------------
+# 6 Discharge patient (the bed is freed by trigger trg_free_bed_on_discharge)
+# --------------------------------------------------------------------------
+INTAKE_DETAIL_SQL = (
+    f"SELECT i.*, p.full_name AS patient_name, p.allergies, {AGE_SQL} AS age, "
+    "d.full_name AS doctor_name, dp.name AS department, b.bed_code, b.ward, b.status AS bed_status, "
+    "ROUND((julianday(COALESCE(i.discharged_at, datetime('now','localtime'))) "
+    "       - julianday(i.admitted_at)) * 24, 1) AS stay_hours "
+    "FROM intakes i JOIN patients p ON p.patient_id = i.patient_id "
+    "LEFT JOIN doctors d ON d.doctor_id = i.doctor_id "
+    "LEFT JOIN departments dp ON dp.dept_id = i.dept_id "
+    "LEFT JOIN beds b ON b.bed_id = i.bed_id WHERE i.intake_id = ?")
+
+
+@app.route("/discharge")
+def discharge():
+    rows = db().execute(
+        "SELECT * FROM v_current_admissions ORDER BY patient_name").fetchall()
+    return render_template("discharge.html", title="Discharge patient", rows=rows)
+
+
+@app.route("/discharge/<int:intake_id>", methods=["GET", "POST"])
+def discharge_form(intake_id):
+    conn = db()
+    i = conn.execute(INTAKE_DETAIL_SQL, (intake_id,)).fetchone()
+    if i is None:
+        abort(404, f"There is no intake #{intake_id}.")
+    if i["status"] == "discharged":
+        flash(f"{i['patient_name']} was already discharged.", "info")
+        return redirect(url_for("discharge_done", intake_id=intake_id))
+
+    v = {"diagnosis": "", "discharge_notes": ""}
+    errors = {}
+    if request.method == "POST":
+        v = {k: (request.form.get(k) or "").strip() for k in v}
+        if len(v["diagnosis"]) < 2:
+            errors["diagnosis"] = "Final diagnosis is required."
+        else:
+            cur = conn.execute(
+                "UPDATE intakes SET status = 'discharged', "
+                "discharged_at = datetime('now','localtime'), diagnosis = ?, discharge_notes = ? "
+                "WHERE intake_id = ? AND status = 'admitted'",
+                (v["diagnosis"], v["discharge_notes"] or None, intake_id))
+            conn.commit()
+            if cur.rowcount == 0:
+                flash(f"{i['patient_name']} was already discharged.", "info")
+            return redirect(url_for("discharge_done", intake_id=intake_id))
+    return render_template("discharge_form.html", title="Discharge patient", i=i, v=v,
+                           errors=errors), 400 if errors else 200
+
+
+@app.route("/discharge/<int:intake_id>/done")
+def discharge_done(intake_id):
+    i = db().execute(INTAKE_DETAIL_SQL, (intake_id,)).fetchone()
+    if i is None or i["status"] != "discharged":
+        return redirect(url_for("discharge"))
+    return render_template("discharge_done.html", title="Patient discharged", i=i)
+
+
+# --------------------------------------------------------------------------
+# 7 Doctors & wards
+# --------------------------------------------------------------------------
+WARD_ORDER = ["ICU", "Emergency", "General"]
+
+
+@app.route("/doctors")
+def doctors():
+    conn = db()
+    docs = conn.execute(
+        "SELECT d.*, dp.name AS department, COUNT(i.intake_id) AS current_load, "
+        "ROUND(100.0 * COUNT(i.intake_id) / d.max_patients, 0) AS load_pct "
+        "FROM doctors d JOIN departments dp ON dp.dept_id = d.dept_id "
+        "LEFT JOIN intakes i ON i.doctor_id = d.doctor_id AND i.status = 'admitted' "
+        "GROUP BY d.doctor_id ORDER BY dp.name, d.full_name").fetchall()
+    beds = conn.execute(
+        "SELECT b.bed_code, b.ward, b.status, p.patient_id, p.full_name AS patient_name, "
+        "i.triage_level, i.admitted_at "
+        "FROM beds b LEFT JOIN intakes i ON i.bed_id = b.bed_id AND i.status = 'admitted' "
+        "LEFT JOIN patients p ON p.patient_id = i.patient_id ORDER BY b.bed_code").fetchall()
+    wards = [(w, [b for b in beds if b["ward"] == w]) for w in WARD_ORDER]
+    return render_template("doctors.html", title="Doctors & wards", docs=docs, wards=wards)
+
+
+# --------------------------------------------------------------------------
 # Placeholder pages (replaced in later stages)
 # --------------------------------------------------------------------------
 def _placeholder(endpoint, rule, title):
@@ -496,15 +670,8 @@ def _placeholder(endpoint, rule, title):
     app.add_url_rule(rule, endpoint, view)
 
 
-for _num, _label, _endpoint in MENU[3:]:
+for _num, _label, _endpoint in MENU[7:]:
     _placeholder(_endpoint, "/" + _endpoint, _label)
-
-
-@app.route("/patient/<int:patient_id>")
-def patient_profile(patient_id):
-    patient = get_patient(db(), patient_id)
-    title = f"Patient #{patient_id} · {patient['full_name']}" if patient else f"Patient #{patient_id}"
-    return render_template("placeholder.html", title=title)
 
 
 # --------------------------------------------------------------------------

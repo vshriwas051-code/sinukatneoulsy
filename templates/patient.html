@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macros.html" import triage_badge %}
+{% block content %}
+
+<section class="grid-intake">
+  <div class="card fade-in">
+    <div class="patient-head">
+      <div class="avatar">{{ p.full_name[:1] }}</div>
+      <div>
+        <div class="patient-name">{{ p.full_name }}</div>
+        <div class="muted">Patient #{{ p.patient_id }} · registered {{ p.created_at|nicetime }}</div>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>Age</dt><dd>{{ p.age }} yrs</dd></div>
+      <div><dt>Date of birth</dt><dd>{{ p.dob }}</dd></div>
+      <div><dt>Gender</dt><dd>{{ p.gender }}</dd></div>
+      <div><dt>Blood group</dt><dd>{{ p.blood_group }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ p.phone }}</dd></div>
+      <div><dt>Emergency contact</dt><dd>{{ p.emergency_name or '—' }}{% if p.emergency_phone %}<br><span class="muted small">{{ p.emergency_phone }}</span>{% endif %}</dd></div>
+      <div class="span-all"><dt>Address</dt><dd>{{ p.address or '—' }}</dd></div>
+    </dl>
+    {% if p.allergies and p.allergies != 'None' %}
+      <div class="allergy-box"><strong>Allergies:</strong> {{ p.allergies }}</div>
+    {% else %}
+      <div class="muted small">No known allergies</div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card fade-in" style="--i: 1">
+      <h2 class="card-title">Current status</h2>
+      {% if current %}
+        <div class="status-line">
+          <span class="pill pill-danger">Admitted</span>
+          {{ triage_badge(current.triage_level, triage_names) }}
+          <span>since {{ current.admitted_at|nicetime }} ({{ current.admitted_at|ago }})</span>
+        </div>
+        <dl class="facts three">
+          <div><dt>Bed</dt><dd>{{ current.bed_code or 'Waiting' }}</dd></div>
+          <div><dt>Doctor</dt><dd>{{ current.doctor_name or '—' }}</dd></div>
+          <div><dt>Complaint</dt><dd>{{ current.complaint }}</dd></div>
+        </dl>
+        <a class="btn" href="{{ url_for('discharge_form', intake_id=current.intake_id) }}">Discharge patient</a>
+      {% else %}
+        <div class="status-line"><span class="pill pill-muted">Not admitted</span></div>
+        <a class="btn" href="{{ url_for('intake', patient_id=p.patient_id) }}">Start intake</a>
+      {% endif %}
+    </div>
+
+    <div class="card fade-in" style="--i: 2">
+      <h2 class="card-title">Latest vitals {% if latest %}<span class="muted small">· {{ latest.admitted_at|nicetime }}</span>{% endif %}</h2>
+      {% if latest %}
+        <dl class="facts vitals-facts six">
+          <div><dt>BP</dt><dd>{{ latest.bp_systolic or '—' }}/{{ latest.bp_diastolic or '—' }}</dd></div>
+          <div><dt>Pulse</dt><dd>{{ latest.pulse or '—' }}</dd></div>
+          <div><dt>Temp</dt><dd>{{ latest.temperature ~ ' °C' if latest.temperature else '—' }}</dd></div>
+          <div><dt>SpO2</dt><dd>{{ latest.spo2 ~ '%' if latest.spo2 else '—' }}</dd></div>
+          <div><dt>Weight</dt><dd>{{ latest.weight ~ ' kg' if latest.weight else '—' }}</dd></div>
+          <div><dt>Triage</dt><dd>{{ triage_badge(latest.triage_level, triage_names) }}</dd></div>
+        </dl>
+        {% if latest.triage_reason %}<p class="muted small">{{ latest.triage_reason }}</p>{% endif %}
+      {% else %}
+        <p class="muted">No vitals recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="card fade-in" style="--i: 3">
+  <h2 class="card-title">Visit history ({{ visits|length }})</h2>
+  {% if visits %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>In</th><th>Out</th><th>Complaint</th><th>Triage</th><th>Doctor</th>
+            <th>Department</th><th>Diagnosis</th><th>Stay</th></tr>
+      </thead>
+      <tbody>
+        {% for v in visits %}
+        <tr>
+          <td>{{ v.admitted_at|nicetime }}</td>
+          <td>{% if v.discharged_at %}{{ v.discharged_at|nicetime }}{% else %}<span class="pill pill-danger">In hospital</span>{% endif %}</td>
+          <td class="clip" title="{{ v.complaint }}">{{ v.complaint }}</td>
+          <td>{{ triage_badge(v.triage_level, triage_names) }}</td>
+          <td>{{ v.doctor_name or '—' }}</td>
+          <td>{{ v.department or '—' }}</td>
+          <td title="{{ v.discharge_notes or '' }}">{{ v.diagnosis or '—' }}</td>
+          <td>{{ v.stay_hours|stay }}{% if not v.discharged_at %} <span class="muted small">so far</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No visits yet.</p>
+  {% endif %}
+</div>
+
+{% endblock %}

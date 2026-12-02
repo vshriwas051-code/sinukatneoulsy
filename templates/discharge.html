@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import triage_badge %}
+{% block content %}
+<div class="card fade-in">
+  <div class="card-head">
+    <h2 class="card-title">Choose a patient to discharge</h2>
+    <span class="muted small">{{ rows|length }} currently admitted</span>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Patient</th><th>Triage</th><th>Bed</th><th>Doctor</th><th>Admitted</th><th>In hospital</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a></td>
+          <td>{{ triage_badge(r.triage_level, triage_names) }}</td>
+          <td>{% if r.bed_code %}<span class="bed-chip">{{ r.bed_code }}</span>{% else %}—{% endif %}</td>
+          <td>{{ r.doctor_name or '—' }}</td>
+          <td>{{ r.admitted_at|nicetime }}</td>
+          <td>{{ r.hours_in_hospital|duration }}</td>
+          <td><a class="btn btn-sm" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge →</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No patients are admitted right now.</p>
+  {% endif %}
+</div>
+{% endblock %}

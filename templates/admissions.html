@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import triage_badge %}
+{% block content %}
+<div class="card fade-in">
+  <div class="card-head">
+    <h2 class="card-title">{{ rows|length }} patient{{ '' if rows|length == 1 else 's' }} in hospital</h2>
+    <span class="muted small">Sorted by triage (most urgent first), then longest waiting · from view <code>v_current_admissions</code></span>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Triage</th><th>Patient</th><th>Age</th><th>Complaint</th><th>Doctor</th>
+            <th>Department</th><th>Bed</th><th>In hospital</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="fade-in" style="--i: {{ loop.index0 }}">
+          <td>{{ triage_badge(r.triage_level, triage_names) }}</td>
+          <td>
+            <a href="{{ url_for('patient_profile', patient_id=r.patient_id) }}">{{ r.patient_name }}</a>
+            {% if r.allergies != 'None' %}<span class="pill pill-danger" title="Allergies: {{ r.allergies }}">Allergy</span>{% endif %}
+          </td>
+          <td>{{ r.age }}</td>
+          <td class="clip" title="{{ r.complaint }}">{{ r.complaint }}</td>
+          <td>{{ r.doctor_name or '—' }}</td>
+          <td>{{ r.department or '—' }}</td>
+          <td>{% if r.bed_code %}<span class="bed-chip">{{ r.bed_code }}</span>{% else %}—{% endif %}</td>
+          <td title="Since {{ r.admitted_at }}">{{ r.hours_in_hospital|duration }}</td>
+          <td><a class="btn btn-sm btn-secondary" href="{{ url_for('discharge_form', intake_id=r.intake_id) }}">Discharge</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No patients are admitted right now.</p>
+  {% endif %}
+</div>
+{% endblock %}

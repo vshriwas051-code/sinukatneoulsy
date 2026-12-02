@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import triage_badge %}
+{% block content %}
+
+<div class="card fade-in">
+  <h2 class="card-title">Doctors</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Specialization</th><th>Department</th><th>Patients</th><th class="w-30">Workload</th></tr></thead>
+      <tbody>
+        {% for d in docs %}
+        <tr{% if not d.is_active %} class="inactive"{% endif %}>
+          <td>{{ d.full_name }}{% if not d.is_active %} <span class="pill pill-muted">inactive</span>{% endif %}</td>
+          <td>{{ d.specialization }}</td>
+          <td>{{ d.department }}</td>
+          <td>{{ d.current_load }} / {{ d.max_patients }}</td>
+          <td>
+            <div class="bar" title="{{ d.load_pct|int }}% of capacity">
+              <span class="bar-fill {% if d.load_pct >= 85 %}bar-danger{% elif d.load_pct >= 50 %}bar-warn{% else %}bar-ok{% endif %}"
+                    style="--w: {{ [d.load_pct, 100]|min }}%"></span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card fade-in" style="--i: 1">
+  <div class="card-head">
+    <h2 class="card-title">Bed map</h2>
+    <span class="legend"><span class="tile-dot free"></span>Free <span class="tile-dot occupied"></span>Occupied · hover a red bed to see the patient</span>
+  </div>
+  {% for ward, beds in wards %}
+    {% set occ = beds|selectattr('status', 'equalto', 'occupied')|list|length %}
+    <h3 class="sub-title">{{ ward }} <span class="muted">· {{ occ }}/{{ beds|length }} occupied</span></h3>
+    <div class="bed-grid">
+      {% for b in beds %}
+        {% if b.status == 'occupied' %}
+          <a class="bed-tile occupied" href="{{ url_for('patient_profile', patient_id=b.patient_id) if b.patient_id else '#' }}"
+             data-tip="{{ b.patient_name or 'Occupied' }}{% if b.triage_level %} · triage {{ b.triage_level }}{% endif %}{% if b.admitted_at %} · {{ b.admitted_at|ago }}{% endif %}">
+            <span class="bed-code">{{ b.bed_code }}</span>
+            <span class="bed-who">{{ (b.patient_name or 'Occupied').split(' ')[0] }}</span>
+          </a>
+        {% else %}
+          <div class="bed-tile free" data-tip="Free">
+            <span class="bed-code">{{ b.bed_code }}</span>
+            <span class="bed-who">Free</span>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

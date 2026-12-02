@@ -65,3 +65,11 @@
     if (best) best.opt.selected = true;
   });
 })();
+
+// Clickable table rows: <tr class="row-link" data-href="...">
+document.querySelectorAll("tr.row-link[data-href]").forEach(function (row) {
+  row.addEventListener("click", function (e) {
+    if (e.target.closest("a, button")) return;
+    window.location.href = row.getAttribute("data-href");
+  });
+});
