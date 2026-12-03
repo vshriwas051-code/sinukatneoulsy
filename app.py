@@ -2,9 +2,12 @@
 import os
 import re
 import sqlite3
+import sys
+import traceback
 from datetime import date, datetime
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from markupsafe import escape
 from werkzeug.exceptions import HTTPException
 
 from db import DB_PATH, get_db, get_readonly_db, reset_db
@@ -16,6 +19,10 @@ from reports import REPORTS, run_report
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("MEDITRACK_SECRET", "meditrack-dev-secret")
 app.config["DATABASE"] = DB_PATH  # tests point this at a temporary copy
+# Re-read templates when they change on disk, even with debug off. Without this a
+# server started before a template edit keeps stale copies in its cache; pages that
+# import a changed _macros.html then fail with "does not export the requested name".
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 GENDERS = ["Male", "Female", "Other"]
@@ -739,18 +746,36 @@ def reset():
 # --------------------------------------------------------------------------
 # Friendly errors (never a raw stack trace)
 # --------------------------------------------------------------------------
+def render_error(code, title, message):
+    """Friendly error page. If error.html itself cannot render, fall back to plain
+    HTML so the user still never sees a stack trace."""
+    try:
+        return render_template("error.html", title=title, code=code, message=message), code
+    except Exception:  # noqa: BLE001 - last line of defence
+        print("[MediTrack] error.html failed to render as well:", file=sys.stderr)
+        traceback.print_exc()
+        page = (f"<!DOCTYPE html><title>{escape(title)} · MediTrack</title>"
+                "<body style='font-family:system-ui,sans-serif;background:#5b8def;color:#14234b;"
+                "display:grid;place-items:center;min-height:100vh;margin:0'>"
+                "<div style='background:#fff;padding:32px 40px;border-radius:24px;max-width:520px'>"
+                f"<h1 style='margin:0 0 8px'>{escape(title)} · {code}</h1><p>{escape(message)}</p>"
+                "<p><a href='/'>Back to dashboard</a></p></div></body>")
+        return page, code
+
+
 @app.errorhandler(HTTPException)
 def http_error(e):
-    return render_template("error.html", title=f"Error {e.code}", code=e.code,
-                           message=e.description), e.code
+    return render_error(e.code, f"Error {e.code}", e.description)
 
 
 @app.errorhandler(Exception)
 def server_error(e):
-    app.logger.exception("Unhandled error")
-    return render_template("error.html", title="Something went wrong", code=500,
-                           message="An unexpected error occurred. The details were written "
-                                   "to the server console."), 500
+    # Full traceback always goes to the server console; the user sees a friendly page.
+    print(f"\n[MediTrack] 500 on {request.method} {request.full_path}", file=sys.stderr)
+    traceback.print_exc()
+    sys.stderr.flush()
+    return render_error(500, "Something went wrong",
+                        "An unexpected error occurred. The details were written to the server console.")
 
 
 if __name__ == "__main__":
